@@ -129,6 +129,11 @@ object LauncherSettings : SettingsRegistry() {
     val abyssBackgroundPreset = enumSetting("abyssBackgroundPreset", AbyssBackgroundPreset.ABYSS_VOID)
 
     /**
+     * Abyss Capes Studio active cape preset
+     */
+    val abyssCapePreset = enumSetting("abyssCapePreset", AbyssCapePreset.ABYSS_VOID)
+
+    /**
      * 资源平台下载源
      */
     val addonPlatformSource = enumSetting(
@@ -145,4 +150,14 @@ enum class AbyssBackgroundPreset(val label: String) {
     CYBER_CYAN("Cyber Cyan"),
     MIDNIGHT_NEBULA("Nebula"),
     OLED_BLACK("OLED Off")
+}
+
+enum class AbyssCapePreset(val label: String, val assetName: String?) {
+    NONE("None", null),
+    ABYSS_VOID("Abyss Void", "abyss_void.png"),
+    NEON_RIFT("Neon Rift", "neon_rift.png"),
+    CYBER_CYAN("Cyber Cyan", "cyber_cyan.png"),
+    CRIMSON_CORE("Crimson", "crimson_core.png"),
+    EMERALD_PULSE("Emerald", "emerald_pulse.png"),
+    CUSTOM("Custom", null)
 }

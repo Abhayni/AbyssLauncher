@@ -59,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -401,6 +402,199 @@ fun LauncherSettingsScreen(
                                 }
                             }
                         )
+                    }
+                }
+            }
+
+            // Abyss Capes Studio & Abyss Merged Modpack Hub
+            AnimatedItem { ctx ->
+                val activeCape = LauncherSettings.abyssCapePreset.state
+                val capePreview = remember(activeCape) {
+                    com.movtery.zalithlauncher.game.abyss.AbyssCapeManager.loadCapeFaceBitmap(context, activeCape)
+                }
+                val capePicker = rememberLauncherForActivityResult(
+                    contract = MediaPickerContract(
+                        allowImages = true,
+                        allowVideos = false,
+                        allowMultiple = false
+                    )
+                ) { result ->
+                    val uri = result?.firstOrNull() ?: return@rememberLauncherForActivityResult
+                    val res = com.movtery.zalithlauncher.game.abyss.AbyssCapeManager.importCustomCape(context, uri)
+                    res.onFailure { err ->
+                        submitError(
+                            ErrorViewModel.ThrowableMessage(
+                                title = androidText("Invalid Cape PNG"),
+                                message = androidText(err.message ?: "Use a 1:1 or 2:1 PNG cape (min 32px).")
+                            )
+                        )
+                    }
+                }
+                val importer = com.movtery.zalithlauncher.game.abyss.LocalAbyssModpackImporter.current
+
+                SettingsCardColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animated(ctx)
+                ) {
+                    SettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Top
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(all = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                // Crisp pixel-art live cape front preview
+                                Surface(
+                                    modifier = Modifier.size(width = 40.dp, height = 64.dp),
+                                    shape = MaterialTheme.shapes.small,
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.secondary),
+                                    color = Color(0xFF060812)
+                                ) {
+                                    if (capePreview != null) {
+                                        androidx.compose.foundation.Image(
+                                            bitmap = capePreview.asImageBitmap(),
+                                            contentDescription = activeCape.label,
+                                            filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+                                            contentScale = androidx.compose.ui.layout.ContentScale.FillBounds,
+                                            modifier = Modifier.fillMaxWidth().fillMaxHeight()
+                                        )
+                                    } else {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Text("OFF", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                    }
+                                }
+
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "Abyss Capes Studio",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                    Text(
+                                        text = "Active: ${activeCape.label} · 64×32 Minecraft UV + Elytra. Pairs with WaveyCapes (in Abyss Pack).",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                FilledTonalButton(onClick = { capePicker.launch(Unit) }) {
+                                    Text("PNG")
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(
+                                    com.movtery.zalithlauncher.setting.AbyssCapePreset.NONE,
+                                    com.movtery.zalithlauncher.setting.AbyssCapePreset.ABYSS_VOID,
+                                    com.movtery.zalithlauncher.setting.AbyssCapePreset.NEON_RIFT,
+                                    com.movtery.zalithlauncher.setting.AbyssCapePreset.CYBER_CYAN,
+                                    com.movtery.zalithlauncher.setting.AbyssCapePreset.CRIMSON_CORE,
+                                    com.movtery.zalithlauncher.setting.AbyssCapePreset.EMERALD_PULSE
+                                ).forEach { preset ->
+                                    val selected = activeCape == preset
+                                    val chipColors = when (preset) {
+                                        com.movtery.zalithlauncher.setting.AbyssCapePreset.ABYSS_VOID ->
+                                            listOf(Color(0xFF4C1D95), Color(0xFF22D3EE))
+                                        com.movtery.zalithlauncher.setting.AbyssCapePreset.NEON_RIFT ->
+                                            listOf(Color(0xFF7E22CE), Color(0xFFF472B6))
+                                        com.movtery.zalithlauncher.setting.AbyssCapePreset.CYBER_CYAN ->
+                                            listOf(Color(0xFF0891B2), Color(0xFF67E8F9))
+                                        com.movtery.zalithlauncher.setting.AbyssCapePreset.CRIMSON_CORE ->
+                                            listOf(Color(0xFF9F1239), Color(0xFFFDBA74))
+                                        com.movtery.zalithlauncher.setting.AbyssCapePreset.EMERALD_PULSE ->
+                                            listOf(Color(0xFF047857), Color(0xFF6EE7B7))
+                                        else -> listOf(Color(0xFF1F2937), Color(0xFF111827))
+                                    }
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable {
+                                                com.movtery.zalithlauncher.game.abyss.AbyssCapeManager.applyPreset(context, preset)
+                                            },
+                                        horizontalAlignment = Alignment.CenterHorizontally,
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Surface(
+                                            modifier = Modifier.fillMaxWidth().height(28.dp),
+                                            shape = MaterialTheme.shapes.small,
+                                            border = androidx.compose.foundation.BorderStroke(
+                                                if (selected) 2.dp else 1.dp,
+                                                if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.outlineVariant
+                                            ),
+                                            color = Color.Transparent
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .fillMaxHeight()
+                                                    .background(androidx.compose.ui.graphics.Brush.linearGradient(chipColors))
+                                            )
+                                        }
+                                        Text(
+                                            text = preset.label.substringBefore(" "),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (selected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    SettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Bottom
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(all = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                text = "Abyss Core Mod Pack (15 Merged Mods)",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                            Text(
+                                text = com.movtery.zalithlauncher.game.abyss.AbyssModpackHelper.mergedModList.joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                com.movtery.zalithlauncher.game.abyss.AbyssModpackHelper.packs.forEach { pack ->
+                                    Button(
+                                        modifier = Modifier.weight(1f),
+                                        onClick = {
+                                            com.movtery.zalithlauncher.game.abyss.AbyssModpackHelper.launchPackImport(
+                                                context = context,
+                                                importer = importer,
+                                                spec = pack
+                                            )
+                                        }
+                                    ) {
+                                        Text("Install ${pack.mcVersion}", maxLines = 1)
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }

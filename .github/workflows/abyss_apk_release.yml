@@ -44,16 +44,15 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.9.3-abyss
-          name: "Abyss Launcher v2.9.3-abyss (MAX FPS · arm64-v8a)"
+          tag_name: v2.9.4-abyss
+          name: "Abyss Launcher v2.9.4-abyss (Capes + 15-Mod FPS Pack · arm64-v8a)"
           body: |
-            ## Abyss Launcher v2.9.3-abyss (arm64-v8a)
+            ## Abyss Launcher v2.9.4-abyss (arm64-v8a)
             Created by **Abhay (@Abhayni)** — Powered by open-source ZalithLauncher 2 engine (GPL-3.0).
 
-            - All Minecraft Java versions (1.0 → 1.21.x + Snapshots) with bundled **JRE 8, 17, 21 & 25**
-            - Custom **Abyss Void Theme** (`#060812`, `#A78BFA`, `#22D3EE`, `#F472B6`)
-            - **Abyss Background Studio** (built-in zero-overhead presets + custom image/video/blur)
-            - Home **Abyss FPS Command Card** (`ULTRA FPS`, `BALANCED`, `VULKAN HD`)
-            - **MAX-FPS defaults**: MobileGlues, **128MB GLSL cache**, 75% scale, 120Hz+ unlocked, smart RAM up to 4096MB
+            ### New in v2.9.4
+            - **Abyss Capes Studio**: 5 custom 64×32 Minecraft UV capes (\`Abyss Void\`, \`Neon Rift\`, \`Cyber Cyan\`, \`Crimson Core\`, \`Emerald Pulse\`) with Elytra mapping, live pixel-art preview, and custom PNG cape import!
+            - **Abyss Core Mod Pack (15 Merged Mods)**: 1-tap installer directly on Home & Settings for **MC 1.21.4 & 1.21.1** — merges \`Fabric API\`, \`Sodium\`, \`Lithium\`, \`FerriteCore\`, \`ImmediatelyFast\`, \`EntityCulling\`, \`ModernFix\`, \`Krypton\`, \`BadOptimizations\`, \`Dynamic FPS\`, \`Mod Menu\`, \`Cloth Config\`, \`YACL\`, \`Zoomify\`, and \`WaveyCapes\` + tuned \`options.txt\`!
+            - **Abyss Void Theme** + **Abyss Background Studio** + **MAX-FPS defaults** (MobileGlues, 128MB GLSL cache, 75% scale, 120Hz+ unlocked, smart RAM up to 4096MB)
           files: ZalithLauncher/build/outputs/apk/debug/*.apk
           make_latest: "true"

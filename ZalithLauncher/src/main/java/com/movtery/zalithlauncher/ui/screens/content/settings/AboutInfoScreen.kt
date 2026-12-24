@@ -106,7 +106,7 @@ fun AboutInfoScreen(
                         ButtonIconItem(
                             icon = painterResource(R.drawable.img_launcher),
                             title = "Abyss Launcher",
-                            text = "Version ${BuildConfig.VERSION_NAME} · Abyss Void FPS Edition",
+                            text = "Version ${BuildConfig.VERSION_NAME} · Abyss Void · Capes Studio · 15-Mod FPS Core",
                             button = {
                                 Button(
                                     onClick = checkUpdate

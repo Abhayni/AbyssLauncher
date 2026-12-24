@@ -39,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -46,7 +47,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.movtery.cardgrid.model.CardLimits
 import com.movtery.cardgrid.model.CardType
+import com.movtery.zalithlauncher.game.abyss.AbyssModpackHelper
+import com.movtery.zalithlauncher.game.abyss.LocalAbyssModpackImporter
 import com.movtery.zalithlauncher.setting.GameSettings
+import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.setting.RendererSettings
 import com.movtery.zalithlauncher.ui.screens.content.home.server.ServerCardContent
 import com.movtery.zalithlauncher.ui.screens.content.home.version.VersionCardContent
@@ -111,13 +115,16 @@ object HomeCards {
     )
 
     /**
-     * Abyss Launcher custom MAX-FPS Command Card rendered on the Home screen.
-     * Lets players switch FPS profiles in one tap directly before launching.
+     * Abyss Launcher custom MAX-FPS Command Card + 1-tap Abyss Core Modpack Installer.
      */
     private fun abyssFpsCommandCard() = SystemCard(id = "system_abyss_fps_command") {
+        val context = LocalContext.current
+        val importer = LocalAbyssModpackImporter.current
         val currentRenderer = RendererSettings.renderer.state
         val currentScale = RendererSettings.resolutionRatio.state
         val currentRam = GameSettings.ramAllocation.state ?: 2048
+        val activeCape = LauncherSettings.abyssCapePreset.state
+
         val rendererLabel = when (currentRenderer) {
             "opengles3_mobileglues" -> "MobileGlues"
             "opengles3_desktopgl_zink_kopper" -> "Turnip/Zink"
@@ -174,7 +181,7 @@ object HomeCards {
                             fontFamily = FontFamily.Monospace
                         )
                         Text(
-                            text = "$rendererLabel · ${currentScale}% · ${currentRam}MB",
+                            text = "$rendererLabel · ${currentScale}% · ${currentRam}MB · Cape: ${activeCape.label}",
                             color = Color(0xFFE5E9FF),
                             style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold
@@ -196,6 +203,7 @@ object HomeCards {
                     }
                 }
 
+                // 1-Tap FPS Presets
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -239,6 +247,48 @@ object HomeCards {
                             RendererSettings.vsyncInZink.save(false)
                         }
                     )
+                }
+
+                // 1-Tap Abyss Merged Mod Pack Installer
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AbyssModpackHelper.packs.forEach { pack ->
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    AbyssModpackHelper.launchPackImport(context, importer, pack)
+                                },
+                            color = Color(0xFF0E4F62).copy(alpha = 0.45f),
+                            shape = RoundedCornerShape(12.dp),
+                            border = BorderStroke(1.dp, Color(0xFF22D3EE).copy(alpha = 0.5f))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(vertical = 7.dp, horizontal = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text(
+                                    text = "INSTALL ABYSS PACK ${pack.mcVersion}",
+                                    color = Color(0xFFCFFAFE),
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.Black,
+                                    letterSpacing = 0.3.sp,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = "${pack.modCount} merged FPS & Cape mods",
+                                    color = Color(0xFF67E8F9),
+                                    fontSize = 9.sp,
+                                    fontFamily = FontFamily.Monospace,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
