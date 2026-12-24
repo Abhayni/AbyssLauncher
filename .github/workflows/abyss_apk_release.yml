@@ -1,0 +1,59 @@
+name: Build & Release Abyss Launcher APK
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-arm64:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Abyss Launcher
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Setup Android SDK 37.2 & NDK 25.2
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.2" "ndk;25.2.9519653"
+
+      - name: Build Abyss Launcher arm64-v8a Debug APK
+        run: |
+          chmod +x gradlew
+          ./gradlew ZalithLauncher:assembleDebug -Darch=arm64
+
+      - name: Upload APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AbyssLauncher-arm64-v8a-APK
+          path: ZalithLauncher/build/outputs/apk/debug/*.apk
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v2.9.3-abyss
+          name: "Abyss Launcher v2.9.3-abyss (MAX FPS · arm64-v8a)"
+          body: |
+            ## Abyss Launcher v2.9.3-abyss (arm64-v8a)
+            Created by **Abhay (@Abhayni)** — Powered by open-source ZalithLauncher 2 engine (GPL-3.0).
+
+            - All Minecraft Java versions (1.0 → 1.21.x + Snapshots) with bundled **JRE 8, 17, 21 & 25**
+            - Custom **Abyss Void Theme** (`#060812`, `#A78BFA`, `#22D3EE`, `#F472B6`)
+            - **Abyss Background Studio** (built-in zero-overhead presets + custom image/video/blur)
+            - Home **Abyss FPS Command Card** (`ULTRA FPS`, `BALANCED`, `VULKAN HD`)
+            - **MAX-FPS defaults**: MobileGlues, **128MB GLSL cache**, 75% scale, 120Hz+ unlocked, smart RAM up to 4096MB
+          files: ZalithLauncher/build/outputs/apk/debug/*.apk
+          make_latest: "true"

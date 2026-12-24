@@ -1,0 +1,50 @@
+/*
+ * Zalith Launcher 2
+ * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.
+ * See the GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/gpl-3.0.txt>.
+ */
+
+package com.movtery.zalithlauncher.game.account
+
+import android.os.Parcelable
+import androidx.annotation.Keep
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.SkinModelType
+import com.movtery.zalithlauncher.game.account.wardrobe.skin.getLocalUUIDWithSkinModel
+import java.util.UUID
+import kotlinx.parcelize.Parcelize
+
+@Keep
+@Parcelize
+@Entity(tableName = "accounts")
+data class Account(
+    /**
+     * 唯一 UUID，标识该账号
+     */
+    @PrimaryKey
+    val uniqueUUID: String = UUID.randomUUID().toString().lowercase(),
+    var accessToken: String = "0",
+    var expiresAt: Long = 0L,
+    var clientToken: String = "0",
+    var username: String = "Steve",
+    var profileId: String = getLocalUUIDWithSkinModel(username, SkinModelType.NONE),
+    var refreshToken: String = "0",
+    var xUid: String? = null,
+    var otherBaseUrl: String? = null,
+    var otherAccount: String? = null,
+    var otherPassword: String? = null,
+    var accountType: AccountType? = null,
+) : Parcelable
