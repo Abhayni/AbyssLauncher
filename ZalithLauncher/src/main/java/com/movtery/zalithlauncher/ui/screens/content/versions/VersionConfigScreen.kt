@@ -148,6 +148,16 @@ fun VersionConfigScreen(
             isVisible = isVisible
         ) {
             AnimatedItem { ctx ->
+                AbyssInstanceFpsCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .animated(ctx),
+                    stateful = stateful,
+                    showToast = showToast
+                )
+            }
+
+            AnimatedItem { ctx ->
                 VersionConfigs(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -632,6 +642,127 @@ private fun saveConfigAsync(
                     message = androidText(e.getMessageOrToString())
                 )
             )
+        }
+    }
+}
+
+@Composable
+private fun AbyssInstanceFpsCard(
+    stateful: StatefulVersionConfig,
+    showToast: (AndroidStringText) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val cyan = androidx.compose.ui.graphics.Color(0xFF22D3EE)
+    val currentRatio = RendererSettings.resolutionRatio.state
+
+    SettingsCardColumn(modifier = modifier) {
+        Text(
+            modifier = Modifier.padding(all = 8.dp),
+            text = "Abyss FPS Profile (Instance Tuning)",
+            color = cyan,
+            style = MaterialTheme.typography.labelLarge
+        )
+
+        androidx.compose.material3.Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            color = androidx.compose.ui.graphics.Color(0x220A1322),
+            border = androidx.compose.foundation.BorderStroke(1.dp, androidx.compose.ui.graphics.Color(0x3322D3EE))
+        ) {
+            androidx.compose.foundation.layout.Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
+                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = "Quickly tune this instance's renderer & resolution scale (active scale: $currentRatio%).",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)
+                ) {
+                    val presets = listOf(
+                        Triple("ULTRA FPS", "60% • MobileGlues", Triple("opengles3_mobileglues", 60, "-XX:+UseG1GC -XX:+DisableExplicitGC -XX:MaxGCPauseMillis=25")),
+                        Triple("BALANCED", "75% • MobileGlues", Triple("opengles3_mobileglues", 75, "-XX:+UseG1GC -XX:+DisableExplicitGC -XX:MaxGCPauseMillis=35")),
+                        Triple("VULKAN HD", "90% • Zink/Turnip", Triple("opengles3_desktopgl_zink_kopper", 90, "-XX:+UseG1GC -XX:+DisableExplicitGC -XX:MaxGCPauseMillis=50"))
+                    )
+                    presets.forEach { (title, sub, cfg) ->
+                        val (renId, ratio, jvm) = cfg
+                        val selected = (stateful.renderer == renId) && (currentRatio == ratio)
+                        androidx.compose.material3.Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                            color = if (selected) androidx.compose.ui.graphics.Color(0x3322D3EE) else androidx.compose.ui.graphics.Color(0x18FFFFFF),
+                            border = androidx.compose.foundation.BorderStroke(
+                                if (selected) 1.5.dp else 1.dp,
+                                if (selected) cyan else androidx.compose.ui.graphics.Color(0x28FFFFFF)
+                            ),
+                            onClick = {
+                                stateful.renderer = renId
+                                stateful.jvmArgs = jvm
+                                RendererSettings.resolutionRatio.save(ratio)
+                                showToast(androidText("$title applied ($ratio%)"))
+                            }
+                        ) {
+                            androidx.compose.foundation.layout.Column(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                                verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) cyan else MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    text = sub,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
+                androidx.compose.foundation.layout.Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(6.dp)
+                ) {
+                    val quickRenderers = listOf(
+                        "" to "Global",
+                        "opengles3_mobileglues" to "MobileGlues",
+                        "opengles3_desktopgl_zink_kopper" to "Zink/Turnip",
+                        "opengles3" to "NG-GL4ES"
+                    )
+                    quickRenderers.forEach { (id, label) ->
+                        val active = stateful.renderer == id
+                        androidx.compose.material3.Surface(
+                            modifier = Modifier.weight(1f),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(8.dp),
+                            color = if (active) androidx.compose.ui.graphics.Color(0x2822D3EE) else androidx.compose.ui.graphics.Color(0x14FFFFFF),
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                if (active) cyan else androidx.compose.ui.graphics.Color(0x22FFFFFF)
+                            ),
+                            onClick = { stateful.renderer = id }
+                        ) {
+                            Text(
+                                text = label,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (active) cyan else MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

@@ -126,7 +126,7 @@ object LauncherSettings : SettingsRegistry() {
     /**
      * Abyss built-in gradient background preset (shown when no custom image/video is imported)
      */
-    val abyssBackgroundPreset = enumSetting("abyssBackgroundPreset", AbyssBackgroundPreset.ABYSS_VOID)
+    val abyssBackgroundPreset = enumSetting("abyssBackgroundPreset", AbyssBackgroundPreset.ABYSS_SPACE)
 
     /**
      * Abyss Capes Studio active cape preset
@@ -178,6 +178,7 @@ enum class AbyssParticleEffect(val label: String) {
 }
 
 enum class AbyssBackgroundPreset(val label: String) {
+    ABYSS_SPACE("Space"),
     ABYSS_VOID("Abyss Void"),
     NEON_RIFT("Neon Rift"),
     CYBER_CYAN("Cyber Cyan"),

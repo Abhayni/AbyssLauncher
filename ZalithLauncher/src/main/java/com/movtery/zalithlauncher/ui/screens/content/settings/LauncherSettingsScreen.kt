@@ -273,6 +273,8 @@ fun LauncherSettingsScreen(
                                     com.movtery.zalithlauncher.setting.AbyssBackgroundPreset.entries.forEach { preset ->
                                         val isSelected = activePreset == preset
                                         val swatch = when (preset) {
+                                            com.movtery.zalithlauncher.setting.AbyssBackgroundPreset.ABYSS_SPACE ->
+                                                listOf(Color(0xFF0A1D35), Color(0xFF193C5A), Color(0xFF22D3EE))
                                             com.movtery.zalithlauncher.setting.AbyssBackgroundPreset.ABYSS_VOID ->
                                                 listOf(Color(0xFF4C1D95), Color(0xFF060812), Color(0xFF0E7490))
                                             com.movtery.zalithlauncher.setting.AbyssBackgroundPreset.NEON_RIFT ->

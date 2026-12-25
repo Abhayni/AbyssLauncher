@@ -27,6 +27,9 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,6 +46,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -61,6 +65,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.painter.Painter
@@ -68,8 +73,10 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.constraintlayout.compose.ConstraintLayout
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.entryProvider
@@ -160,92 +167,384 @@ fun MainScreen(
 
     val isBackgroundValid = LocalBackgroundViewModel.current?.isValid == true
     val launcherBackgroundOpacity = LauncherSettings.launcherBackgroundOpacity.state.toFloat() / 100f
+    val abyssPreset = LauncherSettings.abyssBackgroundPreset.state
 
-    val backgroundColor = if (isBackgroundValid) {
-        backgroundColor().copy(alpha = launcherBackgroundOpacity)
-    } else backgroundColor()
+    val surfaceColor = when {
+        inLauncherScreen && !isBackgroundValid -> Color.Transparent
+        inLauncherScreen && isBackgroundValid -> Color(0x33040812)
+        isBackgroundValid -> backgroundColor().copy(alpha = launcherBackgroundOpacity)
+        abyssPreset == com.movtery.zalithlauncher.setting.AbyssBackgroundPreset.ABYSS_SPACE -> Color(0xDB070D1A)
+        else -> backgroundColor()
+    }
+
+    var showQuickStudio by remember { mutableStateOf(false) }
+
+    val toInstancesScreen: () -> Unit = {
+        screenBackStackModel.mainScreen.removeAndNavigateTo(
+            removes = screenBackStackModel.clearBeforeNavKeys,
+            screenKey = NormalNavKey.VersionsManager
+        )
+    }
+    val toSettingsScreen: () -> Unit = {
+        screenBackStackModel.mainScreen.removeAndNavigateTo(
+            removes = screenBackStackModel.clearBeforeNavKeys,
+            screenKey = screenBackStackModel.settingsScreen
+        )
+    }
+    val toDownloadScreen: () -> Unit = {
+        screenBackStackModel.navigateToDownload()
+    }
+    val toMultiplayerScreen: () -> Unit = {
+        screenBackStackModel.mainScreen.removeAndNavigateTo(
+            removes = screenBackStackModel.clearBeforeNavKeys,
+            screenKey = NormalNavKey.Multiplayer
+        )
+    }
+    val openFileManager: () -> Unit = {
+        eventViewModel.sendEvent(
+            EventViewModel.Event.OpenFileManager(
+                rootPath = PathManager.DIR_FILES_EXTERNAL.absolutePath
+            )
+        )
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = backgroundColor,
-        contentColor = onBackgroundColor()
+        color = surfaceColor,
+        contentColor = if (inLauncherScreen) Color(0xFFF1F5F9) else onBackgroundColor()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+        ) {
+            // Slim frosted-glass left navigation rail (matches reference image)
+            AbyssLeftNavRail(
+                mainScreenKey = mainScreenKey,
+                inLauncherScreen = inLauncherScreen,
+                toMainScreen = toMainScreen,
+                toInstancesScreen = toInstancesScreen,
+                toDownloadScreen = toDownloadScreen,
+                openFileManager = openFileManager,
+                toMultiplayerScreen = toMultiplayerScreen,
+                toSettingsScreen = toSettingsScreen,
+                modifier = Modifier
+                    .padding(start = 10.dp, top = 10.dp, bottom = 10.dp)
+                    .fillMaxHeight()
+                    .width(56.dp)
+            )
+
+            // Right content pane
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    if (!inLauncherScreen) {
+                        TopBar(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(42.dp)
+                                .padding(horizontal = 4.dp),
+                            mainScreenKey = mainScreenKey,
+                            inLauncherScreen = false,
+                            taskRunning = taskRunning,
+                            isTasksExpanded = isTaskMenuExpanded,
+                            contentColor = onBackgroundColor(),
+                            onScreenBack = {
+                                screenBackStackModel.mainScreen.backStack.removeFirstOrNull()
+                            },
+                            toMainScreen = toMainScreen,
+                            toSettingsScreen = toSettingsScreen,
+                            toDownloadScreen = toDownloadScreen,
+                            toMultiplayerScreen = toMultiplayerScreen,
+                            openFileManager = openFileManager,
+                            changeExpandedState = { changeTasksExpandedState() },
+                            onOpenQuickStudio = { showQuickStudio = true }
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                    ) {
+                        NavStateHost(rootKey = screenBackStackModel.mainScreen) {
+                            CompositionLocalProvider(
+                                com.movtery.zalithlauncher.game.abyss.LocalAbyssModpackImporter provides modpackImportViewModel
+                            ) {
+                                NavigationUI(
+                                    modifier = Modifier.fillMaxSize(),
+                                    screenBackStackModel = screenBackStackModel,
+                                    toMainScreen = toMainScreen,
+                                    eventViewModel = eventViewModel,
+                                    modpackImportViewModel = modpackImportViewModel,
+                                    modifyVersionViewModel = modifyVersionViewModel,
+                                    submitError = submitError
+                                )
+                            }
+                        }
+
+                        // On Home, float ultra-clean transparent header OVER the cosmic wallpaper
+                        if (inLauncherScreen) {
+                            AbyssHomeHeader(
+                                taskRunning = taskRunning,
+                                isTasksExpanded = isTaskMenuExpanded,
+                                onToggleTasks = { changeTasksExpandedState() },
+                                onOpenFiles = openFileManager,
+                                onOpenQuickStudio = { showQuickStudio = true },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(46.dp)
+                                    .align(Alignment.TopCenter)
+                                    .padding(horizontal = 14.dp)
+                            )
+                        }
+
+                        TaskMenu(
+                            isExpanded = isTaskMenuExpanded,
+                            modifier = Modifier
+                                .fillMaxHeight()
+                                .fillMaxWidth(0.34f)
+                                .align(Alignment.CenterStart)
+                                .padding(all = 6.dp)
+                        ) {
+                            changeTasksExpandedState()
+                        }
+                    }
+                }
+            }
+        }
+
+        if (showQuickStudio) {
+            AbyssQuickStudioDialog(
+                modpackImportViewModel = modpackImportViewModel,
+                onDismiss = { showQuickStudio = false },
+                onOpenFullSettings = {
+                    showQuickStudio = false
+                    toSettingsScreen()
+                }
+            )
+        }
+    }
+}
+
+@Composable
+private fun AbyssLeftNavRail(
+    mainScreenKey: TitledNavKey?,
+    inLauncherScreen: Boolean,
+    toMainScreen: () -> Unit,
+    toInstancesScreen: () -> Unit,
+    toDownloadScreen: () -> Unit,
+    openFileManager: () -> Unit,
+    toMultiplayerScreen: () -> Unit,
+    toSettingsScreen: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val inInstances = mainScreenKey is NormalNavKey.VersionsManager || mainScreenKey is NestedNavKey.VersionSettings
+    val inDownload = mainScreenKey is NestedNavKey.Download
+    val inMultiplayer = mainScreenKey is NormalNavKey.Multiplayer
+    val inSettings = mainScreenKey is NestedNavKey.Settings
+
+    val railShape = RoundedCornerShape(18.dp)
+    Surface(
+        modifier = modifier,
+        shape = railShape,
+        color = Color(0xC209111E),
+        border = BorderStroke(1.dp, Color(0x28FFFFFF))
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .padding(vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            TopBar(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(40.dp),
-                mainScreenKey = mainScreenKey,
-                inLauncherScreen = inLauncherScreen,
-                taskRunning = taskRunning,
-                isTasksExpanded = isTaskMenuExpanded,
-                contentColor = onBackgroundColor(),
-                onScreenBack = {
-                    screenBackStackModel.mainScreen.backStack.removeFirstOrNull()
-                },
-                toMainScreen = toMainScreen,
-                toSettingsScreen = {
-                    screenBackStackModel.mainScreen.removeAndNavigateTo(
-                        removes = screenBackStackModel.clearBeforeNavKeys,
-                        screenKey = screenBackStackModel.settingsScreen
-                    )
-                },
-                toDownloadScreen = {
-                    screenBackStackModel.navigateToDownload()
-                },
-                toMultiplayerScreen = {
-                    screenBackStackModel.mainScreen.removeAndNavigateTo(
-                        removes = screenBackStackModel.clearBeforeNavKeys,
-                        screenKey = NormalNavKey.Multiplayer
-                    )
-                },
-                openFileManager = {
-                    eventViewModel.sendEvent(
-                        EventViewModel.Event.OpenFileManager(
-                            rootPath = PathManager.DIR_FILES_EXTERNAL.absolutePath
-                        )
-                    )
-                },
-                changeExpandedState = {
-                    changeTasksExpandedState()
-                },
+            RailNavButton(
+                selected = inLauncherScreen,
+                iconRes = R.drawable.ic_play_arrow_filled,
+                contentDescription = stringResource(R.string.generic_main_menu),
+                onClick = { if (!inLauncherScreen) toMainScreen() }
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            RailNavButton(
+                selected = inInstances,
+                iconRes = R.drawable.ic_dashboard_filled,
+                contentDescription = "Instances",
+                onClick = { if (!inInstances) toInstancesScreen() }
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            RailNavButton(
+                selected = inDownload,
+                iconRes = R.drawable.ic_download_2_filled,
+                contentDescription = stringResource(R.string.generic_download),
+                onClick = { if (!inDownload) toDownloadScreen() }
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            RailNavButton(
+                selected = false,
+                iconRes = R.drawable.ic_folder_filled,
+                contentDescription = "Files",
+                onClick = openFileManager
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            RailNavButton(
+                selected = inMultiplayer,
+                iconRes = R.drawable.ic_group_filled,
+                contentDescription = stringResource(R.string.terracotta),
+                onClick = { if (!inMultiplayer) toMultiplayerScreen() }
             )
 
+            Spacer(modifier = Modifier.weight(1f))
+
+            RailNavButton(
+                selected = inSettings,
+                iconRes = R.drawable.ic_settings_filled,
+                contentDescription = stringResource(R.string.generic_setting),
+                onClick = { if (!inSettings) toSettingsScreen() }
+            )
+        }
+    }
+}
+
+@Composable
+private fun RailNavButton(
+    selected: Boolean,
+    iconRes: Int,
+    contentDescription: String,
+    onClick: () -> Unit
+) {
+    val cyan = Color(0xFF22D3EE)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(42.dp)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        if (selected) {
             Box(
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-            ) {
-                NavStateHost(rootKey = screenBackStackModel.mainScreen) {
-                    CompositionLocalProvider(
-                        com.movtery.zalithlauncher.game.abyss.LocalAbyssModpackImporter provides modpackImportViewModel
-                    ) {
-                        NavigationUI(
-                            modifier = Modifier.fillMaxSize(),
-                            screenBackStackModel = screenBackStackModel,
-                            toMainScreen = toMainScreen,
-                            eventViewModel = eventViewModel,
-                            modpackImportViewModel = modpackImportViewModel,
-                            modifyVersionViewModel = modifyVersionViewModel,
-                            submitError = submitError
-                        )
-                    }
-                }
+                    .align(Alignment.CenterStart)
+                    .width(3.dp)
+                    .height(22.dp)
+                    .clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp))
+                    .background(cyan)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (selected) Color(0x2E22D3EE) else Color.Transparent)
+                .then(
+                    if (selected) Modifier.border(1.dp, Color(0x6622D3EE), RoundedCornerShape(12.dp))
+                    else Modifier
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                painter = painterResource(iconRes),
+                contentDescription = contentDescription,
+                tint = if (selected) Color(0xFFECFEFF) else Color(0xB3CBD5E1),
+                modifier = Modifier.size(21.dp)
+            )
+        }
+    }
+}
 
-                TaskMenu(
-                    isExpanded = isTaskMenuExpanded,
-                    modifier = Modifier
-                        .fillMaxHeight()
-                        .fillMaxWidth(0.3f)
-                        .align(Alignment.CenterStart)
-                        .padding(all = 6.dp)
-                ) {
-                    changeTasksExpandedState()
-                }
+@Composable
+private fun AbyssHomeHeader(
+    taskRunning: Boolean,
+    isTasksExpanded: Boolean,
+    onToggleTasks: () -> Unit,
+    onOpenFiles: () -> Unit,
+    onOpenQuickStudio: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val festivals = LocalFestivals.current
+    Row(
+        modifier = modifier,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (festivals.isEmpty()) {
+            Text(
+                text = BuildKeys.LAUNCHER_IDENTIFIER,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.3.sp,
+                    shadow = androidx.compose.ui.graphics.Shadow(
+                        color = Color(0xAA000000),
+                        offset = androidx.compose.ui.geometry.Offset(0f, 2f),
+                        blurRadius = 6f
+                    )
+                ),
+                color = Color.White,
+                maxLines = 1
+            )
+        } else {
+            FestivalTitleText(
+                festivals = festivals,
+                style = MaterialTheme.typography.titleMedium.copy(
+                    fontWeight = FontWeight.Bold,
+                    shadow = androidx.compose.ui.graphics.Shadow(
+                        color = Color(0xAA000000),
+                        offset = androidx.compose.ui.geometry.Offset(0f, 2f),
+                        blurRadius = 6f
+                    )
+                ),
+                maxLines = 1
+            )
+        }
+
+        Spacer(modifier = Modifier.weight(1f))
+
+        AnimatedVisibility(
+            visible = !(isTasksExpanded || taskRunning),
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0x8809111E))
+                    .border(1.dp, Color(0x28FFFFFF), RoundedCornerShape(10.dp))
+                    .clickable(onClick = onToggleTasks)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+                    .width(116.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                LinearProgressIndicator(
+                    modifier = Modifier.weight(1f),
+                    color = Color(0xFF22D3EE)
+                )
+                Icon(
+                    modifier = Modifier.size(18.dp),
+                    painter = painterResource(R.drawable.ic_assignment_filled),
+                    contentDescription = stringResource(R.string.main_task_menu),
+                    tint = Color(0xFF22D3EE)
+                )
             }
+        }
+
+        Spacer(modifier = Modifier.width(6.dp))
+
+        IconButton(onClick = onOpenFiles) {
+            Icon(
+                painter = painterResource(R.drawable.ic_folder_filled),
+                contentDescription = "Files",
+                tint = Color(0xDCE2E8F0),
+                modifier = Modifier.size(20.dp)
+            )
+        }
+
+        IconButton(onClick = onOpenQuickStudio) {
+            Icon(
+                painter = painterResource(R.drawable.ic_style_outlined),
+                contentDescription = "Abyss Quick Studio",
+                tint = Color(0xFFE0F2FE),
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }
@@ -265,6 +564,7 @@ private fun <E: TitledNavKey> TopBar(
     toMultiplayerScreen: () -> Unit,
     openFileManager: () -> Unit,
     changeExpandedState: () -> Unit,
+    onOpenQuickStudio: () -> Unit = {},
 ) {
     val festivals = LocalFestivals.current
 
@@ -417,36 +717,18 @@ private fun <E: TitledNavKey> TopBar(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_folder_filled),
-                        contentDescription = null
+                        contentDescription = "Files"
                     )
                 }
 
-                TopBarRailItem(
-                    selected = inMultiplayerScreen,
-                    painter = painterResource(R.drawable.ic_group_filled),
-                    text = stringResource(R.string.terracotta),
-                    onClick = {
-                        if (!inMultiplayerScreen) toMultiplayerScreen()
-                    },
-                )
-
-                TopBarRailItem(
-                    selected = inDownloadScreen,
-                    painter = painterResource(R.drawable.ic_download_2_filled),
-                    text = stringResource(R.string.generic_download),
-                    onClick = {
-                        if (!inDownloadScreen) toDownloadScreen()
-                    },
-                )
-
-                TopBarRailItem(
-                    selected = inSettingsScreen,
-                    painter = painterResource(R.drawable.ic_settings_filled),
-                    text = stringResource(R.string.generic_setting),
-                    onClick = {
-                        if (!inSettingsScreen) toSettingsScreen()
-                    },
-                )
+                IconButton(
+                    onClick = onOpenQuickStudio
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_style_outlined),
+                        contentDescription = "Abyss Quick Studio"
+                    )
+                }
             }
         }
     }

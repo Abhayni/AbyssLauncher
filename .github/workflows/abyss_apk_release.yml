@@ -44,14 +44,19 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.9.6-abyss
-          name: "Abyss Launcher v2.9.6-abyss (Redesigned Home + 10 BG Animations)"
+          tag_name: v3.0.0-abyss
+          name: "Abyss Launcher v3.0.0-abyss (Cosmic UI Redesign + Instance Switcher)"
           body: |
-            ## Abyss Launcher v2.9.6-abyss (arm64-v8a)
+            ## Abyss Launcher v3.0.0-abyss (arm64-v8a)
             Created by **Abhay (@Abhayni)** — Powered by open-source ZalithLauncher 2 engine (GPL-3.0).
 
-            ### New in v2.9.6
-            - **Redesigned Home Layout & Relocation**: 3D Character + Abyss Cape dock relocated to the left (`START`) side (still draggable anywhere!), paired with a sleek 2-module **Abyss Performance Command Center** (`RENDERER / SCALE / HEAP RAM` strip + 1-tap `ULTRA FPS / BALANCED / VULKAN HD` + live `BG ANIMATION` & `3D CAPE` quick-cycle pills + 1-tap `Abyss Pack 1.21.4 / 1.21.1`).
-            - **10 Live Background Animations (Anytime, Year-Round!)**: Added 2 brand-new custom Abyss simulators (**`Abyss Embers`** — neon violet/cyan/magenta rising particles & **`Starfield`** — twinkling stars + cyan shooting meteors) alongside **`Snow`**, **`Rain`**, **`Fireflies`**, **`Fireworks`**, **`Bats`**, **`Hearts`**, **`Auto`**, and **`Off`**! Switch live from **Home** or **Settings → Launcher → Background Animation**.
+            ### New in v3.0.0 — Full Cosmic UI Overhaul
+            - **Full-Bleed Cosmic Voxel Wallpaper**: Custom dark obsidian citadel + ringed voxel planet + energy-beamed asteroids backdrop (`ABYSS_SPACE`, default!) paired with subtle top/bottom vignettes and live particle animations.
+            - **Slim Frosted-Glass Left Navigation Rail**: Play (Home), Instances, Downloads/Mods, Files, Multiplayer, and bottom-pinned Settings with a glowing electric-cyan active bar.
+            - **Clean Open Home + 3D Character Pedestal**: Large live draggable 3D character wearing active Skin + Abyss Cape standing on a **glowing holographic cyan ellipse pedestal ring** — zero bulky cards cluttering Home!
+            - **Floating Frosted-Glass Bottom Launch Dock**: Instance Selector pill + neon electric-cyan **`▶ PLAY`** button + quick instance gear + Account/Wardrobe pill with online/offline status dot & sparkle emblem.
+            - **Quick Instance Switcher Modal**: Switch, Play, Configure FPS/Mods, Manage All, or `+ New Instance` directly from the Home dock.
+            - **Per-Instance FPS Tuning**: **Abyss FPS Profile** (`ULTRA FPS 60%`, `BALANCED 75%`, `VULKAN HD 90%`, quick `MobileGlues / Zink / NG-GL4ES` switcher) moved cleanly into **Instance Settings → Config**.
+            - **Abyss Quick Studio Popup**: Top-right sliders button on Home gives instant access to Backdrop Wallpapers, 10 BG Animations, 3D Capes, independent Character/Cape Animation toggles, and 1-tap `Abyss Core 15-Mod Pack (1.21.4 / 1.21.1)`.
           files: ZalithLauncher/build/outputs/apk/debug/*.apk
           make_latest: "true"

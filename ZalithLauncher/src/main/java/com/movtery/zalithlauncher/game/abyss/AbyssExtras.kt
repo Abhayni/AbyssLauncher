@@ -184,7 +184,7 @@ object AbyssModpackHelper {
  */
 object AbyssFpsModsAutoInstaller {
     private const val TAG = "AbyssFpsAutoInstaller"
-    private const val USER_AGENT = "AbyssLauncher/2.9.5 (https://github.com/Abhayni/AbyssLauncher)"
+    private const val USER_AGENT = "AbyssLauncher/3.0.0 (https://github.com/Abhayni/AbyssLauncher)"
 
     val coreModSlugs: List<Pair<String, String>> = listOf(
         "fabric-api" to "Fabric API",

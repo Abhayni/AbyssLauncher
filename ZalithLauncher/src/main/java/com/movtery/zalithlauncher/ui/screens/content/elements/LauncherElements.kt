@@ -53,6 +53,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -618,28 +619,80 @@ fun Background(
             }
         } else {
             val preset = LauncherSettings.abyssBackgroundPreset.state
-            val colors = when (preset) {
-                com.movtery.zalithlauncher.setting.AbyssBackgroundPreset.ABYSS_VOID -> listOf(
-                    Color(0xFF0F0924), Color(0xFF060812), Color(0xFF071D29)
-                )
-                com.movtery.zalithlauncher.setting.AbyssBackgroundPreset.NEON_RIFT -> listOf(
-                    Color(0xFF280A45), Color(0xFF0C0A1E), Color(0xFF3E0A26)
-                )
-                com.movtery.zalithlauncher.setting.AbyssBackgroundPreset.CYBER_CYAN -> listOf(
-                    Color(0xFF041C2B), Color(0xFF060812), Color(0xFF0A2E3F)
-                )
-                com.movtery.zalithlauncher.setting.AbyssBackgroundPreset.MIDNIGHT_NEBULA -> listOf(
-                    Color(0xFF140D33), Color(0xFF090D1F), Color(0xFF221142)
-                )
-                com.movtery.zalithlauncher.setting.AbyssBackgroundPreset.OLED_BLACK -> listOf(
-                    Color(0xFF000000), Color(0xFF000000)
+            if (preset == com.movtery.zalithlauncher.setting.AbyssBackgroundPreset.ABYSS_SPACE) {
+                val ctx = androidx.compose.ui.platform.LocalContext.current
+                val spaceBitmap by androidx.compose.runtime.produceState<androidx.compose.ui.graphics.ImageBitmap?>(
+                    initialValue = null,
+                    key1 = "abyss_space_bg"
+                ) {
+                    value = withContext(Dispatchers.IO) {
+                        runCatching {
+                            ctx.assets.open("abyss_wallpapers/abyss_space.jpg").use { stream ->
+                                android.graphics.BitmapFactory.decodeStream(stream)?.asImageBitmap()
+                            }
+                        }.getOrNull()
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFF060A16), Color(0xFF0A1629), Color(0xFF040812))
+                            )
+                        )
+                ) {
+                    spaceBitmap?.let { bmp ->
+                        Image(
+                            bitmap = bmp,
+                            contentDescription = null,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                    }
+                    // Subtle top and bottom vignette for crisp dock & header contrast
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(
+                                Brush.verticalGradient(
+                                    colorStops = arrayOf(
+                                        0.0f to Color(0x55040812),
+                                        0.18f to Color.Transparent,
+                                        0.72f to Color.Transparent,
+                                        1.0f to Color(0x99040812)
+                                    )
+                                )
+                            )
+                    )
+                }
+            } else {
+                val colors = when (preset) {
+                    com.movtery.zalithlauncher.setting.AbyssBackgroundPreset.ABYSS_SPACE -> listOf(
+                        Color(0xFF060A16), Color(0xFF0A1629), Color(0xFF040812)
+                    )
+                    com.movtery.zalithlauncher.setting.AbyssBackgroundPreset.ABYSS_VOID -> listOf(
+                        Color(0xFF0F0924), Color(0xFF060812), Color(0xFF071D29)
+                    )
+                    com.movtery.zalithlauncher.setting.AbyssBackgroundPreset.NEON_RIFT -> listOf(
+                        Color(0xFF280A45), Color(0xFF0C0A1E), Color(0xFF3E0A26)
+                    )
+                    com.movtery.zalithlauncher.setting.AbyssBackgroundPreset.CYBER_CYAN -> listOf(
+                        Color(0xFF041C2B), Color(0xFF060812), Color(0xFF0A2E3F)
+                    )
+                    com.movtery.zalithlauncher.setting.AbyssBackgroundPreset.MIDNIGHT_NEBULA -> listOf(
+                        Color(0xFF140D33), Color(0xFF090D1F), Color(0xFF221142)
+                    )
+                    com.movtery.zalithlauncher.setting.AbyssBackgroundPreset.OLED_BLACK -> listOf(
+                        Color(0xFF000000), Color(0xFF000000)
+                    )
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Brush.linearGradient(colors))
                 )
             }
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Brush.linearGradient(colors))
-            )
         }
     }
 }
