@@ -824,8 +824,16 @@ class GameInstaller(
                     VersionConfig.createIsolation(targetClientDir).save()
                 }
             }
-            if (info.fabric != null && info.installAbyssFpsMods) {
-                com.movtery.zalithlauncher.game.abyss.AbyssFpsModsAutoInstaller.writeFpsOptionsIfMissing(targetClientDir)
+            if (info.fabric != null) {
+                val targetModsDir = VersionFolders.MOD.getDir(targetClientDir)
+                com.movtery.zalithlauncher.game.abyss.AbyssWardrobeSync.ensureModJarInstalled(
+                    context = context,
+                    modsDir = targetModsDir,
+                    mcVersion = info.gameVersion
+                )
+                if (info.installAbyssFpsMods) {
+                    com.movtery.zalithlauncher.game.abyss.AbyssFpsModsAutoInstaller.writeFpsOptionsIfMissing(targetClientDir)
+                }
             }
 
             //清除临时游戏目录

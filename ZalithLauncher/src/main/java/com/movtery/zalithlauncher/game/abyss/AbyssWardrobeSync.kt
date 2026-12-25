@@ -21,12 +21,7 @@ import java.net.URL
  */
 object AbyssWardrobeSync {
     private const val TAG = "AbyssWardrobeSync"
-    private const val MOD_RELEASE_BASE = "https://github.com/Abhayni/AbyssWardrobeMod/releases/download/v1.1.0"
-
-    private val SUPPORTED_MC_VERSIONS = setOf(
-        "1.21.8", "1.21.5", "1.21.4",
-        "1.21.3", "1.21.1", "1.21", "1.20.6", "1.20.4"
-    )
+    private const val MOD_RELEASE_BASE = "https://github.com/Abhayni/AbyssWardrobeMod/releases/download/v1.2.0"
 
     fun syncAndInstall(
         context: Context,
@@ -87,59 +82,41 @@ object AbyssWardrobeSync {
             }
             configFile.writeText(cfg.toString(2))
 
-            // 4. Auto-install Abyss Wardrobe Fabric mod JAR if Fabric + supported MC version
+            // 4. Auto-install Abyss Wardrobe Fabric mod JAR dynamically for any available Fabric MC version
             val vInfo = version.getVersionInfo() ?: return
             if (!vInfo.hasLoader(ModLoader.FABRIC)) return
-            val mcVer = vInfo.minecraftVersion
-            if (mcVer !in SUPPORTED_MC_VERSIONS) return
-
-            ensureModJarInstalled(context, File(gameDir, "mods"), mcVer)
+            ensureModJarInstalled(context, File(gameDir, "mods"), vInfo.minecraftVersion)
         }.onFailure {
             Logger.error(TAG, "Failed to sync Abyss Wardrobe", it)
         }
     }
 
     fun ensureModJarInstalled(context: Context?, modsDir: File, mcVersion: String): Boolean {
-        if (mcVersion !in SUPPORTED_MC_VERSIONS) return false
         modsDir.mkdirs()
         val existing = modsDir.listFiles()?.any {
             it.isFile && it.name.startsWith("abyss-wardrobe-$mcVersion") && it.name.endsWith(".jar")
         } == true
         if (existing) return true
 
-        val jarName = "abyss-wardrobe-$mcVersion-1.1.0.jar"
+        val jarName = "abyss-wardrobe-$mcVersion-1.2.0.jar"
         val bundledJarName = "abyss-wardrobe-$mcVersion-1.0.0.jar"
         val destFile = File(modsDir, jarName)
 
-        // First try offline bundled asset (assets/abyss_mods/<bundledJarName>)
-        val copiedFromAsset = if (context != null) {
-            runCatching {
-                context.assets.open("abyss_mods/$bundledJarName").use { input ->
-                    destFile.outputStream().use { output -> input.copyTo(output) }
-                }
-                destFile.length() > 1024
-            }.getOrDefault(false)
-        } else false
-        if (copiedFromAsset) {
-            Logger.info(TAG, "Installed bundled $jarName into ${modsDir.absolutePath}")
-            return true
-        }
-
-        // Fallback: download verified release JAR from Abhayni/AbyssWardrobeMod
-        return runCatching {
+        // First try online v1.2.0 release JAR (1.20.4 - 1.21.11+), then offline bundled fallback (1.21.4 / 1.21.1)
+        val downloaded = runCatching {
             val url = URL("$MOD_RELEASE_BASE/$jarName")
             var conn = url.openConnection() as HttpURLConnection
             conn.instanceFollowRedirects = true
-            conn.connectTimeout = 10000
-            conn.readTimeout = 20000
-            conn.setRequestProperty("User-Agent", "AbyssLauncher/3.1.0")
+            conn.connectTimeout = 8000
+            conn.readTimeout = 15000
+            conn.setRequestProperty("User-Agent", "AbyssLauncher/3.1.1")
             if (conn.responseCode in 300..399) {
                 val loc = conn.getHeaderField("Location")
                 if (loc != null) {
                     conn.disconnect()
                     conn = URL(loc).openConnection() as HttpURLConnection
-                    conn.connectTimeout = 10000
-                    conn.readTimeout = 20000
+                    conn.connectTimeout = 8000
+                    conn.readTimeout = 15000
                 }
             }
             if (conn.responseCode == 200) {
@@ -154,5 +131,15 @@ object AbyssWardrobeSync {
                 false
             }
         }.getOrDefault(false)
+        if (downloaded) return true
+
+        return if (context != null) {
+            runCatching {
+                context.assets.open("abyss_mods/$bundledJarName").use { input ->
+                    destFile.outputStream().use { output -> input.copyTo(output) }
+                }
+                destFile.length() > 1024
+            }.getOrDefault(false)
+        } else false
     }
 }

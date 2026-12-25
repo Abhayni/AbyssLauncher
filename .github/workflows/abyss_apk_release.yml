@@ -44,8 +44,8 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.1.0-abyss
-          name: "Abyss Launcher v3.1.0-abyss (In-Game Wardrobe + Mali/Res/JVM Fixes)"
+          tag_name: v3.1.1-abyss
+          name: "Abyss Launcher v3.1.1-abyss (Auto-Download Wardrobe on Fabric + All Fixes)"
           body: |
             ## Abyss Launcher v3.1.0-abyss (arm64-v8a)
             Created by **Abhay (@Abhayni)** — Powered by open-source ZalithLauncher 2 engine (GPL-3.0).
