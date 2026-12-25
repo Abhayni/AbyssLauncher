@@ -324,6 +324,15 @@ fun LauncherSettingsScreen(
                             }
                         }
 
+                        ListSettingsCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            position = CardPosition.Middle,
+                            unit = LauncherSettings.abyssParticleEffect,
+                            items = com.movtery.zalithlauncher.setting.AbyssParticleEffect.entries,
+                            title = "Background Animation",
+                            getItemText = { it.label }
+                        )
+
                         SettingsCard(
                             modifier = Modifier.fillMaxWidth(),
                             position = CardPosition.Middle

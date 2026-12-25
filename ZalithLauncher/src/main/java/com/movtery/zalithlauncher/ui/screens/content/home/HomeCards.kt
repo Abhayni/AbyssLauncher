@@ -1,5 +1,5 @@
 /*
- * Abyss Launcher — Custom Home Cards (Engine powered by ZalithLauncher 2, GPL-3.0)
+ * Abyss Launcher — Redesigned Home Dashboard (Engine powered by ZalithLauncher 2, GPL-3.0)
  * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  * Abyss Launcher customizations by Abhay (@Abhayni)
  *
@@ -47,8 +47,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.movtery.cardgrid.model.CardLimits
 import com.movtery.cardgrid.model.CardType
+import com.movtery.zalithlauncher.BuildConfig
+import com.movtery.zalithlauncher.game.abyss.AbyssCapeManager
 import com.movtery.zalithlauncher.game.abyss.AbyssModpackHelper
 import com.movtery.zalithlauncher.game.abyss.LocalAbyssModpackImporter
+import com.movtery.zalithlauncher.setting.AbyssCapePreset
+import com.movtery.zalithlauncher.setting.AbyssParticleEffect
 import com.movtery.zalithlauncher.setting.GameSettings
 import com.movtery.zalithlauncher.setting.LauncherSettings
 import com.movtery.zalithlauncher.setting.RendererSettings
@@ -67,10 +71,7 @@ val CardIconShape = RoundedCornerShape(percent = 28)
  * 主页卡片注册表
  */
 object HomeCards {
-    /** 版本卡片的类型 id */
     const val VERSION_CARD_TYPE_ID = "version_card"
-
-    /** 服务器卡片的类型 id */
     const val SERVER_CARD_TYPE_ID = "server_card"
 
     private val versionCardType = CardType(
@@ -86,7 +87,6 @@ object HomeCards {
         }
     )
 
-    /** 服务器卡片类型 */
     private val serverCardType = CardType(
         typeId = SERVER_CARD_TYPE_ID,
         defaultSpan = IntOffset(10, 6),
@@ -100,30 +100,21 @@ object HomeCards {
         }
     )
 
-    /** 版本卡片类型 */
     fun versionCardType(): CardType = versionCardType
-
-    /** 服务器卡片类型 */
     fun serverCardType(): CardType = serverCardType
 
-    /** 用户卡片类型注册表 */
     val userCardTypes: List<CardType> = listOf(versionCardType, serverCardType)
 
-    /** 系统卡片（不可变更） */
+    /** Redesigned 2-module Abyss Home Command Center */
     fun systemCards(): List<SystemCard> = listOf(
-        abyssFpsCommandCard()
+        abyssFpsCommandCard(),
+        abyssQuickStudioCard()
     )
 
-    /**
-     * Abyss Launcher custom MAX-FPS Command Card + 1-tap Abyss Core Modpack Installer.
-     */
     private fun abyssFpsCommandCard() = SystemCard(id = "system_abyss_fps_command") {
-        val context = LocalContext.current
-        val importer = LocalAbyssModpackImporter.current
         val currentRenderer = RendererSettings.renderer.state
         val currentScale = RendererSettings.resolutionRatio.state
         val currentRam = GameSettings.ramAllocation.state ?: 2048
-        val activeCape = LauncherSettings.abyssCapePreset.state
 
         val rendererLabel = when (currentRenderer) {
             "opengles3_mobileglues" -> "MobileGlues"
@@ -143,25 +134,26 @@ object HomeCards {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(22.dp))
                 .background(
                     Brush.linearGradient(
                         listOf(
-                            Color(0xFF1A0F3B),
-                            Color(0xFF0A0F24),
-                            Color(0xFF082433)
+                            Color(0xFF1F1147).copy(alpha = 0.90f),
+                            Color(0xFF0A0F24).copy(alpha = 0.92f),
+                            Color(0xFF072638).copy(alpha = 0.90f)
                         )
                     )
                 )
                 .border(
-                    width = 1.dp,
+                    width = 1.2.dp,
                     brush = Brush.linearGradient(
                         listOf(
-                            Color(0xFFA78BFA).copy(alpha = 0.7f),
-                            Color(0xFF22D3EE).copy(alpha = 0.55f)
+                            Color(0xFFA78BFA).copy(alpha = 0.85f),
+                            Color(0xFF22D3EE).copy(alpha = 0.70f),
+                            Color(0xFFF472B6).copy(alpha = 0.55f)
                         )
                     ),
-                    shape = RoundedCornerShape(20.dp)
+                    shape = RoundedCornerShape(22.dp)
                 )
                 .padding(14.dp)
         ) {
@@ -173,34 +165,44 @@ object HomeCards {
                 ) {
                     Column {
                         Text(
-                            text = "ABYSS FPS ENGINE",
+                            text = "ABYSS LAUNCHER · v${BuildConfig.VERSION_NAME}",
                             color = Color(0xFF22D3EE),
-                            fontSize = 11.sp,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.Black,
                             letterSpacing = 1.2.sp,
                             fontFamily = FontFamily.Monospace
                         )
                         Text(
-                            text = "$rendererLabel · ${currentScale}% · ${currentRam}MB · Cape: ${activeCape.label}",
+                            text = "Performance Command Center",
                             color = Color(0xFFE5E9FF),
-                            style = MaterialTheme.typography.titleSmall,
-                            fontWeight = FontWeight.Bold
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.ExtraBold
                         )
                     }
                     Surface(
-                        color = Color(0xFF5B21B6).copy(alpha = 0.55f),
+                        color = Color(0xFF5B21B6).copy(alpha = 0.65f),
                         shape = RoundedCornerShape(999.dp),
-                        border = BorderStroke(1.dp, Color(0xFFA78BFA).copy(alpha = 0.6f))
+                        border = BorderStroke(1.dp, Color(0xFFA78BFA).copy(alpha = 0.7f))
                     ) {
                         Text(
-                            text = "$activeMode MODE",
+                            text = "$activeMode",
                             color = Color(0xFFEDE9FE),
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold,
+                            fontWeight = FontWeight.Black,
                             fontFamily = FontFamily.Monospace,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                         )
                     }
+                }
+
+                // 3-stat metric strip
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    MetricTile("RENDERER", rendererLabel, Color(0xFF22D3EE), Modifier.weight(1f))
+                    MetricTile("SCALE", "${currentScale}%", Color(0xFFF472B6), Modifier.weight(0.7f))
+                    MetricTile("HEAP RAM", "${currentRam}MB", Color(0xFFA78BFA), Modifier.weight(0.85f))
                 }
 
                 // 1-Tap FPS Presets
@@ -248,12 +250,77 @@ object HomeCards {
                         }
                     )
                 }
+            }
+        }
+    }
 
-                // 1-Tap Abyss Merged Mod Pack Installer
+    private fun abyssQuickStudioCard() = SystemCard(id = "system_abyss_quick_studio") {
+        val context = LocalContext.current
+        val importer = LocalAbyssModpackImporter.current
+        val activeFx = LauncherSettings.abyssParticleEffect.state
+        val activeCape = LauncherSettings.abyssCapePreset.state
+
+        val fxCycle = listOf(
+            AbyssParticleEffect.ABYSS_EMBERS,
+            AbyssParticleEffect.STARFIELD,
+            AbyssParticleEffect.SNOW,
+            AbyssParticleEffect.RAIN,
+            AbyssParticleEffect.FIREFLIES,
+            AbyssParticleEffect.FIREWORKS,
+            AbyssParticleEffect.BAT_SWARM,
+            AbyssParticleEffect.HEARTS,
+            AbyssParticleEffect.OFF
+        )
+        val capeCycle = listOf(
+            AbyssCapePreset.ABYSS_VOID,
+            AbyssCapePreset.NEON_RIFT,
+            AbyssCapePreset.CYBER_CYAN,
+            AbyssCapePreset.CRIMSON_CORE,
+            AbyssCapePreset.EMERALD_PULSE,
+            AbyssCapePreset.NONE
+        )
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(Color(0xFF0B0F1E).copy(alpha = 0.88f))
+                .border(1.dp, Color(0xFF252D4F), RoundedCornerShape(18.dp))
+                .padding(12.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    QuickActionPill(
+                        label = "BG ANIMATION",
+                        value = activeFx.label,
+                        accent = Color(0xFFA78BFA),
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            val idx = fxCycle.indexOf(activeFx)
+                            val next = fxCycle[(idx + 1) % fxCycle.size]
+                            LauncherSettings.abyssParticleEffect.save(next)
+                            LauncherSettings.launcherFestivalEffects.save(next != AbyssParticleEffect.OFF)
+                        }
+                    )
+                    QuickActionPill(
+                        label = "3D CAPE",
+                        value = activeCape.label,
+                        accent = Color(0xFF22D3EE),
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            val idx = capeCycle.indexOf(activeCape)
+                            val next = capeCycle[(idx + 1) % capeCycle.size]
+                            AbyssCapeManager.applyPreset(context, next)
+                        }
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     AbyssModpackHelper.packs.forEach { pack ->
                         Surface(
@@ -272,11 +339,10 @@ object HomeCards {
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Text(
-                                    text = "INSTALL ABYSS PACK ${pack.mcVersion}",
+                                    text = "ABYSS PACK ${pack.mcVersion}",
                                     color = Color(0xFFCFFAFE),
                                     fontSize = 10.sp,
                                     fontWeight = FontWeight.Black,
-                                    letterSpacing = 0.3.sp,
                                     maxLines = 1
                                 )
                                 Text(
@@ -295,6 +361,63 @@ object HomeCards {
     }
 
     @Composable
+    private fun MetricTile(label: String, value: String, accent: Color, modifier: Modifier = Modifier) {
+        Column(
+            modifier = modifier
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFF060812).copy(alpha = 0.72f))
+                .border(1.dp, Color(0xFF252D4F), RoundedCornerShape(12.dp))
+                .padding(horizontal = 10.dp, vertical = 7.dp)
+        ) {
+            Text(
+                text = label,
+                color = Color(0xFF8390B8),
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.6.sp
+            )
+            Text(
+                text = value,
+                color = accent,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Black,
+                fontFamily = FontFamily.Monospace,
+                maxLines = 1
+            )
+        }
+    }
+
+    @Composable
+    private fun QuickActionPill(
+        label: String,
+        value: String,
+        accent: Color,
+        modifier: Modifier = Modifier,
+        onClick: () -> Unit
+    ) {
+        Surface(
+            modifier = modifier
+                .clip(RoundedCornerShape(12.dp))
+                .clickable(onClick = onClick),
+            color = accent.copy(alpha = 0.14f),
+            shape = RoundedCornerShape(12.dp),
+            border = BorderStroke(1.dp, accent.copy(alpha = 0.55f))
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column {
+                    Text(label, color = Color(0xFF9AA5CC), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.5.sp)
+                    Text(value, color = Color(0xFFE5E9FF), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                }
+                Text("↻", color = accent, fontSize = 14.sp, fontWeight = FontWeight.Black)
+            }
+        }
+    }
+
+    @Composable
     private fun FpsModePill(
         title: String,
         subtitle: String,
@@ -307,7 +430,7 @@ object HomeCards {
             modifier = modifier
                 .clip(RoundedCornerShape(12.dp))
                 .clickable(onClick = onClick),
-            color = if (selected) accent.copy(alpha = 0.22f) else Color(0xFF060812).copy(alpha = 0.65f),
+            color = if (selected) accent.copy(alpha = 0.24f) else Color(0xFF060812).copy(alpha = 0.65f),
             shape = RoundedCornerShape(12.dp),
             border = BorderStroke(
                 width = 1.dp,

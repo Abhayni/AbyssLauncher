@@ -44,16 +44,14 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.9.5-abyss
-          name: "Abyss Launcher v2.9.5-abyss (Wardrobe Capes + Auto Fabric FPS Mods)"
+          tag_name: v2.9.6-abyss
+          name: "Abyss Launcher v2.9.6-abyss (Redesigned Home + 10 BG Animations)"
           body: |
-            ## Abyss Launcher v2.9.5-abyss (arm64-v8a)
+            ## Abyss Launcher v2.9.6-abyss (arm64-v8a)
             Created by **Abhay (@Abhayni)** — Powered by open-source ZalithLauncher 2 engine (GPL-3.0).
 
-            ### New in v2.9.5
-            - **Abyss Capes directly inside `Account Management → Wardrobe`**: Right below `Skin Library`! Includes **+ Add Cape**, `None`, and 5 custom 64×32 Minecraft UV capes (`Abyss Void`, `Neon Rift`, `Cyber Cyan`, `Crimson`, `Emerald`).
-            - **Live 3D Cape on Home Screen & Wardrobe**: Your equipped Abyss Cape now renders directly on your **3D Home character** AND **3D Wardrobe character** (drag to spin 360°!).
-            - **Separate `Character Animation` & `Cape Animation` Settings**: Independently toggle 3D character idle/tap animation **ON/OFF** and flowing wind-sway cape animation **ON/OFF** inside **Settings → Launcher → Abyss Capes Studio**!
-            - **Auto "Do you want FPS Mods?" on ANY Fabric Version Download**: Whenever you choose Fabric for *any* Minecraft version (`1.16.5 → 1.21.5+` & snapshots), toggle **"Do you want FPS Mods?"** ON and Abyss Launcher automatically fetches & installs all compatible mods from Modrinth (`Fabric API`, `Sodium`, `Lithium`, `FerriteCore`, `ImmediatelyFast`, `EntityCulling`, `ModernFix`, `Krypton`, `BadOptimizations`, `Dynamic FPS`, `Mod Menu`, `Cloth Config`, `YACL`, `Zoomify`, `WaveyCapes`) into that exact version's `mods/` folder + writes tuned `options.txt`!
+            ### New in v2.9.6
+            - **Redesigned Home Layout & Relocation**: 3D Character + Abyss Cape dock relocated to the left (`START`) side (still draggable anywhere!), paired with a sleek 2-module **Abyss Performance Command Center** (`RENDERER / SCALE / HEAP RAM` strip + 1-tap `ULTRA FPS / BALANCED / VULKAN HD` + live `BG ANIMATION` & `3D CAPE` quick-cycle pills + 1-tap `Abyss Pack 1.21.4 / 1.21.1`).
+            - **10 Live Background Animations (Anytime, Year-Round!)**: Added 2 brand-new custom Abyss simulators (**`Abyss Embers`** — neon violet/cyan/magenta rising particles & **`Starfield`** — twinkling stars + cyan shooting meteors) alongside **`Snow`**, **`Rain`**, **`Fireflies`**, **`Fireworks`**, **`Bats`**, **`Hearts`**, **`Auto`**, and **`Off`**! Switch live from **Home** or **Settings → Launcher → Background Animation**.
           files: ZalithLauncher/build/outputs/apk/debug/*.apk
           make_latest: "true"

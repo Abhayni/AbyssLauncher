@@ -28,7 +28,9 @@ enum class FestivalEffectType {
     FIREWORKS_NATIONAL,
     FIREFLIES,
     BAT_SWARM,
-    HEARTS;
+    HEARTS,
+    ABYSS_EMBERS,
+    STARFIELD;
 
     companion object {
         private val REGISTRY: Map<Festival, List<FestivalEffectType>> = mapOf(

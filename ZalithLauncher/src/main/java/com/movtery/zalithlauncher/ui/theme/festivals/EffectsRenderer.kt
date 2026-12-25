@@ -30,6 +30,7 @@ import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import com.movtery.zalithlauncher.ui.theme.festivals.simulations.AbyssEmbersSimulator
 import com.movtery.zalithlauncher.ui.theme.festivals.simulations.BatSwarmSimulator
 import com.movtery.zalithlauncher.ui.theme.festivals.simulations.FirefliesSimulator
 import com.movtery.zalithlauncher.ui.theme.festivals.simulations.FireworksSimulator
@@ -38,6 +39,7 @@ import com.movtery.zalithlauncher.ui.theme.festivals.simulations.Particle
 import com.movtery.zalithlauncher.ui.theme.festivals.simulations.ParticleSimulator
 import com.movtery.zalithlauncher.ui.theme.festivals.simulations.RainSimulator
 import com.movtery.zalithlauncher.ui.theme.festivals.simulations.SnowSimulator
+import com.movtery.zalithlauncher.ui.theme.festivals.simulations.StarfieldSimulator
 import kotlin.math.atan2
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -70,6 +72,8 @@ fun createEffect(
         FestivalEffectType.FIREFLIES -> FirefliesSimulator(random)
         FestivalEffectType.BAT_SWARM -> BatSwarmSimulator(random)
         FestivalEffectType.HEARTS -> HeartsSimulator(random)
+        FestivalEffectType.ABYSS_EMBERS -> AbyssEmbersSimulator(random)
+        FestivalEffectType.STARFIELD -> StarfieldSimulator(random)
     }
     val simulator = buildSimulator().also { it.resize(width, height, density) }
     val drawer = when (type) {
@@ -80,6 +84,8 @@ fun createEffect(
         FestivalEffectType.FIREFLIES -> FirefliesDrawer(simulator as FirefliesSimulator)
         FestivalEffectType.BAT_SWARM -> BatDrawer(simulator as BatSwarmSimulator)
         FestivalEffectType.HEARTS -> HeartDrawer(simulator as HeartsSimulator)
+        FestivalEffectType.ABYSS_EMBERS -> AbyssEmbersDrawer(simulator as AbyssEmbersSimulator)
+        FestivalEffectType.STARFIELD -> StarfieldDrawer(simulator as StarfieldSimulator)
     }
     drawer.setTheme(isDark)
     return simulator to drawer
@@ -705,3 +711,76 @@ private class HeartDrawer(
         private const val CULL_MARGIN = 30f
     }
 }
+
+private class AbyssEmbersDrawer(
+    private val simulator: AbyssEmbersSimulator
+) : EffectDrawer {
+    private val emberColors = intArrayOf(
+        Color.rgb(167, 139, 250), // Neon Abyss Violet
+        Color.rgb(34, 211, 238),  // Bioluminescent Cyan
+        Color.rgb(244, 114, 182)  // Plasma Magenta
+    )
+
+    override fun setTheme(isDark: Boolean) {}
+
+    override fun draw(canvas: Canvas, paint: Paint) {
+        paint.style = Paint.Style.FILL
+        paint.shader = null
+        paint.xfermode = null
+
+        val w = simulator.width
+        val h = simulator.height
+        for (p in simulator.particles) {
+            if (p.x < -30f || p.x > w + 30f || p.y < -30f || p.y > h + 30f) continue
+            val color = when {
+                p.variant < 0.45f -> emberColors[0]
+                p.variant < 0.80f -> emberColors[1]
+                else -> emberColors[2]
+            }
+            // Soft outer halo
+            applyAlpha(paint, color, p.alpha * 0.28f)
+            canvas.drawCircle(p.x, p.y, p.size * 2.7f, paint)
+            // Bright glowing ember core
+            applyAlpha(paint, color, p.alpha * 0.92f)
+            canvas.drawCircle(p.x, p.y, p.size * 0.85f, paint)
+        }
+    }
+}
+
+private class StarfieldDrawer(
+    private val simulator: StarfieldSimulator
+) : EffectDrawer {
+    private val starColor = Color.rgb(226, 232, 255)
+    private val meteorColor = Color.rgb(34, 211, 238)
+
+    override fun setTheme(isDark: Boolean) {}
+
+    override fun draw(canvas: Canvas, paint: Paint) {
+        paint.shader = null
+        paint.xfermode = null
+
+        val w = simulator.width
+        val h = simulator.height
+        for (p in simulator.particles) {
+            if (p.alpha <= 0.01f) continue
+            if (p.variant >= 0.90f) {
+                paint.style = Paint.Style.STROKE
+                paint.strokeWidth = p.size
+                paint.strokeCap = Paint.Cap.ROUND
+                applyAlpha(paint, meteorColor, p.alpha * 0.85f)
+                val dx = p.px - p.x
+                val dy = p.py - p.y
+                canvas.drawLine(p.x, p.y, p.x + dx * 4.5f, p.y + dy * 4.5f, paint)
+                paint.style = Paint.Style.FILL
+                applyAlpha(paint, starColor, p.alpha)
+                canvas.drawCircle(p.x, p.y, p.size * 1.1f, paint)
+            } else {
+                if (p.x < -10f || p.x > w + 10f || p.y < -10f || p.y > h + 10f) continue
+                paint.style = Paint.Style.FILL
+                applyAlpha(paint, starColor, p.alpha * 0.85f)
+                canvas.drawCircle(p.x, p.y, p.size, paint)
+            }
+        }
+    }
+}
+

@@ -80,9 +80,9 @@ object LauncherSettings : SettingsRegistry() {
     val launcherAnimateSpeedLevel = intSetting("launcherAnimateSpeedLevel", 10, 1..30)
 
     /**
-     * 主界面操作菜单的停泊侧
+     * 主界面操作菜单的停泊侧 (relocated to START/left for Abyss Launcher layout)
      */
-    val launcherActionMenuSide = enumSetting("launcherActionMenuSide", ActionMenuSide.END)
+    val launcherActionMenuSide = enumSetting("launcherActionMenuSide", ActionMenuSide.START)
 
     /**
      * 启动器任务菜单是否展开
@@ -149,6 +149,11 @@ object LauncherSettings : SettingsRegistry() {
     val abyssCapeAnimation = boolSetting("abyssCapeAnimation", true)
 
     /**
+     * Background particle animation (Snow, Rain, Abyss Embers, Starfield, Fireflies, Fireworks, Bats, Hearts, Auto, Off)
+     */
+    val abyssParticleEffect = enumSetting("abyssParticleEffect", AbyssParticleEffect.ABYSS_EMBERS)
+
+    /**
      * 资源平台下载源
      */
     val addonPlatformSource = enumSetting(
@@ -157,6 +162,19 @@ object LauncherSettings : SettingsRegistry() {
         MirrorSourceType.AUTO,
         MirrorSourceType.LEGACY_NAMES
     )
+}
+
+enum class AbyssParticleEffect(val label: String) {
+    ABYSS_EMBERS("Embers"),
+    STARFIELD("Stars"),
+    SNOW("Snow"),
+    RAIN("Rain"),
+    FIREFLIES("Fireflies"),
+    FIREWORKS("Fireworks"),
+    BAT_SWARM("Bats"),
+    HEARTS("Hearts"),
+    AUTO("Auto"),
+    OFF("Off")
 }
 
 enum class AbyssBackgroundPreset(val label: String) {

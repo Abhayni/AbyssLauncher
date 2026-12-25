@@ -50,7 +50,21 @@ fun FestivalEffects(
     modifier: Modifier = Modifier,
 ) {
     val enableEffects = LauncherSettings.launcherFestivalEffects.state
-    val effectTypes = remember(festivals) { FestivalEffectType.of(festivals) }
+    val selectedParticle = LauncherSettings.abyssParticleEffect.state
+    val effectTypes = remember(festivals, selectedParticle) {
+        when (selectedParticle) {
+            com.movtery.zalithlauncher.setting.AbyssParticleEffect.OFF -> emptyList()
+            com.movtery.zalithlauncher.setting.AbyssParticleEffect.AUTO -> FestivalEffectType.of(festivals)
+            com.movtery.zalithlauncher.setting.AbyssParticleEffect.ABYSS_EMBERS -> listOf(FestivalEffectType.ABYSS_EMBERS)
+            com.movtery.zalithlauncher.setting.AbyssParticleEffect.STARFIELD -> listOf(FestivalEffectType.STARFIELD)
+            com.movtery.zalithlauncher.setting.AbyssParticleEffect.SNOW -> listOf(FestivalEffectType.SNOW)
+            com.movtery.zalithlauncher.setting.AbyssParticleEffect.RAIN -> listOf(FestivalEffectType.RAIN)
+            com.movtery.zalithlauncher.setting.AbyssParticleEffect.FIREFLIES -> listOf(FestivalEffectType.FIREFLIES)
+            com.movtery.zalithlauncher.setting.AbyssParticleEffect.FIREWORKS -> listOf(FestivalEffectType.FIREWORKS)
+            com.movtery.zalithlauncher.setting.AbyssParticleEffect.BAT_SWARM -> listOf(FestivalEffectType.BAT_SWARM)
+            com.movtery.zalithlauncher.setting.AbyssParticleEffect.HEARTS -> listOf(FestivalEffectType.HEARTS)
+        }
+    }
     if (!enableEffects || effectTypes.isEmpty()) return
 
     val isDark = isLauncherInDarkTheme()
