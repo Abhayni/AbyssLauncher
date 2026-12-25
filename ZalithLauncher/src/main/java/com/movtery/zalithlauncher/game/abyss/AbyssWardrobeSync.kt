@@ -21,7 +21,7 @@ import java.net.URL
  */
 object AbyssWardrobeSync {
     private const val TAG = "AbyssWardrobeSync"
-    private const val MOD_RELEASE_BASE = "https://github.com/Abhayni/AbyssWardrobeMod/releases/download/v1.2.0"
+    private const val MOD_RELEASE_BASE = "https://github.com/Abhayni/AbyssWardrobeMod/releases/download/v1.2.1"
 
     fun syncAndInstall(
         context: Context,
@@ -98,18 +98,18 @@ object AbyssWardrobeSync {
         } == true
         if (existing) return true
 
-        val jarName = "abyss-wardrobe-$mcVersion-1.2.0.jar"
-        val bundledJarName = "abyss-wardrobe-$mcVersion-1.0.0.jar"
+        val jarName = "abyss-wardrobe-$mcVersion-1.2.1.jar"
+        val bundledJarName = "abyss-wardrobe-$mcVersion-1.2.1.jar"
         val destFile = File(modsDir, jarName)
 
-        // First try online v1.2.0 release JAR (1.20.4 - 1.21.11+), then offline bundled fallback (1.21.4 / 1.21.1)
+        // First try online v1.2.1 release JAR (1.20.4 - 1.21.11, blur crash fixed), then offline bundled fallback
         val downloaded = runCatching {
             val url = URL("$MOD_RELEASE_BASE/$jarName")
             var conn = url.openConnection() as HttpURLConnection
             conn.instanceFollowRedirects = true
             conn.connectTimeout = 8000
             conn.readTimeout = 15000
-            conn.setRequestProperty("User-Agent", "AbyssLauncher/3.1.1")
+            conn.setRequestProperty("User-Agent", "AbyssLauncher/3.1.2")
             if (conn.responseCode in 300..399) {
                 val loc = conn.getHeaderField("Location")
                 if (loc != null) {

@@ -44,19 +44,15 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.1.1-abyss
-          name: "Abyss Launcher v3.1.1-abyss (Auto-Download Wardrobe on Fabric + All Fixes)"
+          tag_name: v3.1.2-abyss
+          name: "Abyss Launcher v3.1.2-abyss (Wardrobe Blur Crash Fix + v1.2.1)"
           body: |
-            ## Abyss Launcher v3.1.0-abyss (arm64-v8a)
+            ## Abyss Launcher v3.1.2-abyss (arm64-v8a)
             Created by **Abhay (@Abhayni)** — Powered by open-source ZalithLauncher 2 engine (GPL-3.0).
 
-            ### Performance & Bug Fixes (OnePlus CPH2423 / MediaTek Dimensity / Mali)
-            - **Resolution Scale Fix**: Defaulted & safely capped `resolutionRatio` and `CUSTOM_RESOLUTION_MAX_SCALE` to `100%` (prevents 300% `7236x3240` bug on 2412×1080 displays).
-            - **Mali / Non-Adreno GPU Driver Fix**: Gated `DRIVER_GPU=adreno` & `DRIVER_LIB=libvulkan_freedreno.so` strictly to Qualcomm Adreno GPUs; ARM Mali/MediaTek now uses the clean system Vulkan driver with Turnip/Freedreno env vars disabled.
-            - **JVM Sanitization & RAM Cap**: Regex-strips malformed/duplicate `--Xms`/`--Xmx`/`-xms`/`-xmx` typos so the RAM slider is the single source of truth, caps slider max at `6144 MB` (auto-RAM stays `3072–4096 MB`), and upgrades defaults to `-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:MaxGCPauseMillis=35 -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20 -XX:G1HeapRegionSize=32M`.
-
-            ### New: In-Game `Abyss Wardrobe` Mod (Multi-Version Fabric)
-            - Automatically bundled/installed (`1.20.4 – 1.21.11` Fabric via `Abhayni/AbyssWardrobeMod` + offline bundled `1.21.4` & `1.21.1`).
-            - Auto-syncs active Skin & Abyss Cape to `<gameDir>/abyss_wardrobe/` before launch. Press **`K`** or Pause Menu **`✦ Wardrobe`** to swap skins & capes live in-game!
+            ### Fixed in v3.1.2
+            - Updated bundled/auto-downloaded **`Abyss Wardrobe`** Fabric mod to **`v1.2.1`** (`1.20.4 – 1.21.11`).
+            - Fixes `java.lang.IllegalStateException: Can only blur once per frame` at `AbyssWardrobeScreen.java:176` on Minecraft 1.21.11 Fabric with a single-blur-per-frame guard and Android GPU safe fallback.
+            - Preserves all previous v3.1.1 features and OnePlus CPH2423 / Mali / Resolution / JVM heap fixes.
           files: ZalithLauncher/build/outputs/apk/debug/*.apk
           make_latest: "true"
