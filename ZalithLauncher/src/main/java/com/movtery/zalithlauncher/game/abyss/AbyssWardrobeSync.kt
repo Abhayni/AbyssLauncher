@@ -24,7 +24,7 @@ object AbyssWardrobeSync {
     private const val MOD_RELEASE_BASE = "https://github.com/Abhayni/AbyssWardrobeMod/releases/download/v1.1.0"
 
     private val SUPPORTED_MC_VERSIONS = setOf(
-        "1.21.11", "1.21.10", "1.21.8", "1.21.5", "1.21.4",
+        "1.21.8", "1.21.5", "1.21.4",
         "1.21.3", "1.21.1", "1.21", "1.20.6", "1.20.4"
     )
 
@@ -107,13 +107,14 @@ object AbyssWardrobeSync {
         } == true
         if (existing) return true
 
-        val jarName = "abyss-wardrobe-$mcVersion-1.0.0.jar"
+        val jarName = "abyss-wardrobe-$mcVersion-1.1.0.jar"
+        val bundledJarName = "abyss-wardrobe-$mcVersion-1.0.0.jar"
         val destFile = File(modsDir, jarName)
 
-        // First try offline bundled asset (assets/abyss_mods/<jarName>)
+        // First try offline bundled asset (assets/abyss_mods/<bundledJarName>)
         val copiedFromAsset = if (context != null) {
             runCatching {
-                context.assets.open("abyss_mods/$jarName").use { input ->
+                context.assets.open("abyss_mods/$bundledJarName").use { input ->
                     destFile.outputStream().use { output -> input.copyTo(output) }
                 }
                 destFile.length() > 1024
