@@ -178,6 +178,7 @@ fun MainScreen(
     }
 
     var showQuickStudio by remember { mutableStateOf(false) }
+    var abyssSocialTab by remember { mutableStateOf<String?>(null) }
 
     val toInstancesScreen: () -> Unit = {
         screenBackStackModel.mainScreen.removeAndNavigateTo(
@@ -293,6 +294,8 @@ fun MainScreen(
                                 onToggleTasks = { changeTasksExpandedState() },
                                 onOpenFiles = openFileManager,
                                 onOpenQuickStudio = { showQuickStudio = true },
+                                onOpenFriends = { abyssSocialTab = "friends" },
+                                onOpenCosmetics = { abyssSocialTab = "cosmetics" },
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(46.dp)
@@ -324,6 +327,13 @@ fun MainScreen(
                     showQuickStudio = false
                     toSettingsScreen()
                 }
+            )
+        }
+
+        abyssSocialTab?.let { startTab ->
+            com.movtery.zalithlauncher.ui.screens.content.abyss.AbyssSocialDialog(
+                initialTab = startTab,
+                onDismiss = { abyssSocialTab = null }
             )
         }
     }
@@ -459,6 +469,8 @@ private fun AbyssHomeHeader(
     onToggleTasks: () -> Unit,
     onOpenFiles: () -> Unit,
     onOpenQuickStudio: () -> Unit,
+    onOpenFriends: () -> Unit = {},
+    onOpenCosmetics: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val festivals = LocalFestivals.current
@@ -528,6 +540,42 @@ private fun AbyssHomeHeader(
         }
 
         Spacer(modifier = Modifier.width(6.dp))
+
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0x88140C28))
+                .border(1.dp, Color(0x66A855F7), RoundedCornerShape(10.dp))
+                .clickable(onClick = onOpenCosmetics)
+                .padding(horizontal = 10.dp, vertical = 5.dp)
+        ) {
+            Text(
+                text = "✦ Cosmetics",
+                color = Color(0xFFE9D5FF),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Spacer(modifier = Modifier.width(6.dp))
+
+        Box(
+            modifier = Modifier
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color(0x88081426))
+                .border(1.dp, Color(0x6600E5FF), RoundedCornerShape(10.dp))
+                .clickable(onClick = onOpenFriends)
+                .padding(horizontal = 10.dp, vertical = 5.dp)
+        ) {
+            Text(
+                text = "Friends",
+                color = Color(0xFFCFFAFE),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+
+        Spacer(modifier = Modifier.width(4.dp))
 
         IconButton(onClick = onOpenFiles) {
             Icon(
