@@ -45,9 +45,32 @@ fun loadAllSettings(context: Context, reloadAll: Boolean = false) {
         val ram = findBestRAMAllocation(context)
         GameSettings.ramAllocation.save(ram)
     }
-    val jvmArgs = GameSettings.jvmArgs.getValue()
-    jvmArgs.splitPreservingQuotes().find { it.startsWith(LWJGL_LIB_NAME_ARG) }?.let { arg ->
-        GameSettings.jvmArgs.save(jvmArgs.replace(arg, ""))
+
+    // Clamp stale resolutionRatio (e.g. accidental 300% -> 7236x3240) safely back to 100%
+    val savedRatio = RendererSettings.resolutionRatio.getValue()
+    if (savedRatio > 100 || savedRatio < 25) {
+        RendererSettings.resolutionRatio.save(savedRatio.coerceIn(25, 100))
+    }
+
+    // Disable Freedreno/Turnip default preference on non-Adreno GPUs (e.g. ARM Mali)
+    if (!com.movtery.zalithlauncher.utils.isAdrenoGPU() && !RendererSettings.zinkPreferSystemDriver.getValue()) {
+        RendererSettings.zinkPreferSystemDriver.save(true)
+    }
+
+    // Sanitize saved JVM args: remove LWJGL libname override and any malformed/duplicate --Xms/--Xmx/-Xms/-Xmx
+    val rawJvmArgs = GameSettings.jvmArgs.getValue()
+    val heapFlagRegex = Regex("^-{1,2}[Xx][Mm][SsXx].*")
+    val cleanedTokens = rawJvmArgs.splitPreservingQuotes()
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && !it.startsWith(LWJGL_LIB_NAME_ARG) && !heapFlagRegex.matches(it) }
+    val cleanedArgs = cleanedTokens.joinToString(" ")
+    if (cleanedArgs != rawJvmArgs) {
+        GameSettings.jvmArgs.save(
+            cleanedArgs.ifBlank { GameSettings.jvmArgs.defaultValue }
+        )
+    } else if (cleanedArgs == "-XX:+DisableExplicitGC -XX:MaxGCPauseMillis=35") {
+        // Upgrade legacy Abyss default to full tuned G1GC flags
+        GameSettings.jvmArgs.save(GameSettings.jvmArgs.defaultValue)
     }
 }
 

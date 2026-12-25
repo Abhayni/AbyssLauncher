@@ -326,8 +326,13 @@ abstract class Launcher(
         args: MutableList<String>,
         ramAllocation: Int = GameSettings.ramAllocation.getOrMin()
     ) {
-        args.purgeArg("-Xms")
-        args.purgeArg("-Xmx")
+        // Strip malformed or duplicate heap flags (including --Xms3G / --Xmx4G typos)
+        // so the launcher RAM slider remains the single source of truth.
+        val heapFlagRegex = Regex("^-{1,2}[Xx][Mm][SsXx].*")
+        args.removeIf { arg ->
+            val trimmed = arg.trim()
+            trimmed.isEmpty() || heapFlagRegex.matches(trimmed)
+        }
         args.purgeArg("-d32")
         args.purgeArg("-d64")
         args.purgeArg("-Xint")
@@ -341,7 +346,8 @@ abstract class Launcher(
         args.purgeArg("-XX:ActiveProcessorCount")
 
         //Add automatically generated args
-        val ramAllocationString = ramAllocation.toString()
+        val safeRamAllocation = ramAllocation.coerceAtLeast(256)
+        val ramAllocationString = safeRamAllocation.toString()
         args.add("-Xms${ramAllocationString}M")
         args.add("-Xmx${ramAllocationString}M")
 

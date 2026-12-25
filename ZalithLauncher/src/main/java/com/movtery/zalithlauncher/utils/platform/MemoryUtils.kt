@@ -69,8 +69,8 @@ fun getMaxMemoryForSettings(context: Context): Int {
     val maxRam: Int = if (Architecture.is32BitsDevice || deviceRam < 2048) {
         min(1024.0, deviceRam).toInt()
     } else {
-        //To have a minimum for the device to breathe
-        (deviceRam - (if (deviceRam < 3064) 800 else 1024)).toInt()
+        // Reserve headroom for Android OS and cap at 6144 MB to prevent heavy GC pauses / ZRAM thrashing
+        min((deviceRam - (if (deviceRam < 3064) 800 else 1536)), 6144.0).toInt().coerceAtLeast(1024)
     }
     return maxRam
 }

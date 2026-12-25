@@ -54,7 +54,10 @@ object GameSettings : SettingsRegistry() {
     /**
      * 自定义Jvm启动参数
      */
-    val jvmArgs = stringSetting("jvmArgs", "-XX:+DisableExplicitGC -XX:MaxGCPauseMillis=35")
+    val jvmArgs = stringSetting(
+        "jvmArgs",
+        "-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:MaxGCPauseMillis=35 -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20 -XX:G1HeapRegionSize=32M"
+    )
 
     /**
      * 已禁用的原生库插件列表

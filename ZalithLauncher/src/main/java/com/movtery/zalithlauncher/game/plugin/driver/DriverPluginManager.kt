@@ -45,15 +45,31 @@ object DriverPluginManager: ApkPluginManager() {
     fun initDriver(context: Context) {
         driverList.clear()
         val applicationInfo = context.applicationInfo
+        val onAdreno = com.movtery.zalithlauncher.utils.isAdrenoGPU()
         driverList.add(
-            Driver(
-                id = RendererSettings.vulkanDriver.defaultValue,
-                appName = "",
-                appVersion = "",
-                name = "Turnip 24.3.4",
-                path = applicationInfo.nativeLibraryDir,
-                isLauncher = true
-            )
+            if (onAdreno) {
+                Driver(
+                    id = RendererSettings.vulkanDriver.defaultValue,
+                    appName = "",
+                    appVersion = "",
+                    name = "Turnip 24.3.4",
+                    path = applicationInfo.nativeLibraryDir,
+                    isLauncher = true,
+                    lib = DEFAULT_DRIVER_LIB,
+                    gpu = DriverGpu.ADRENO
+                )
+            } else {
+                Driver(
+                    id = RendererSettings.vulkanDriver.defaultValue,
+                    appName = "",
+                    appVersion = "",
+                    name = "System Vulkan Driver",
+                    path = "",
+                    isLauncher = true,
+                    lib = "",
+                    gpu = DriverGpu.ANY
+                )
+            }
         )
     }
 

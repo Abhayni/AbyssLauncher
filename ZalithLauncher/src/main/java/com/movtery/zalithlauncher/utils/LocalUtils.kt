@@ -243,7 +243,11 @@ fun getDisplayFriendlyRes(displaySideRes: Int, scaling: Float): Int {
     return display
 }
 
+@Volatile
+private var cachedIsAdreno: Boolean? = null
+
 fun isAdrenoGPU(): Boolean {
+    cachedIsAdreno?.let { return it }
     val eglDisplay = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY)
     if (eglDisplay == EGL14.EGL_NO_DISPLAY) {
         Logger.error(TAG, "Failed to get EGL display")
@@ -325,7 +329,8 @@ fun isAdrenoGPU(): Boolean {
     EGL14.eglDestroyContext(eglDisplay, context)
     EGL14.eglTerminate(eglDisplay)
 
-    Logger.debug(TAG, "Running on Adreno GPU: $isAdreno")
+    Logger.debug(TAG, "Running on Adreno GPU: $isAdreno (vendor=$vendor, renderer=$renderer)")
+    cachedIsAdreno = isAdreno
     return isAdreno
 }
 

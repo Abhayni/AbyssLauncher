@@ -44,19 +44,19 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.0.0-abyss
-          name: "Abyss Launcher v3.0.0-abyss (Cosmic UI Redesign + Instance Switcher)"
+          tag_name: v3.1.0-abyss
+          name: "Abyss Launcher v3.1.0-abyss (In-Game Wardrobe + Mali/Res/JVM Fixes)"
           body: |
-            ## Abyss Launcher v3.0.0-abyss (arm64-v8a)
+            ## Abyss Launcher v3.1.0-abyss (arm64-v8a)
             Created by **Abhay (@Abhayni)** — Powered by open-source ZalithLauncher 2 engine (GPL-3.0).
 
-            ### New in v3.0.0 — Full Cosmic UI Overhaul
-            - **Full-Bleed Cosmic Voxel Wallpaper**: Custom dark obsidian citadel + ringed voxel planet + energy-beamed asteroids backdrop (`ABYSS_SPACE`, default!) paired with subtle top/bottom vignettes and live particle animations.
-            - **Slim Frosted-Glass Left Navigation Rail**: Play (Home), Instances, Downloads/Mods, Files, Multiplayer, and bottom-pinned Settings with a glowing electric-cyan active bar.
-            - **Clean Open Home + 3D Character Pedestal**: Large live draggable 3D character wearing active Skin + Abyss Cape standing on a **glowing holographic cyan ellipse pedestal ring** — zero bulky cards cluttering Home!
-            - **Floating Frosted-Glass Bottom Launch Dock**: Instance Selector pill + neon electric-cyan **`▶ PLAY`** button + quick instance gear + Account/Wardrobe pill with online/offline status dot & sparkle emblem.
-            - **Quick Instance Switcher Modal**: Switch, Play, Configure FPS/Mods, Manage All, or `+ New Instance` directly from the Home dock.
-            - **Per-Instance FPS Tuning**: **Abyss FPS Profile** (`ULTRA FPS 60%`, `BALANCED 75%`, `VULKAN HD 90%`, quick `MobileGlues / Zink / NG-GL4ES` switcher) moved cleanly into **Instance Settings → Config**.
-            - **Abyss Quick Studio Popup**: Top-right sliders button on Home gives instant access to Backdrop Wallpapers, 10 BG Animations, 3D Capes, independent Character/Cape Animation toggles, and 1-tap `Abyss Core 15-Mod Pack (1.21.4 / 1.21.1)`.
+            ### Performance & Bug Fixes (OnePlus CPH2423 / MediaTek Dimensity / Mali)
+            - **Resolution Scale Fix**: Defaulted & safely capped `resolutionRatio` and `CUSTOM_RESOLUTION_MAX_SCALE` to `100%` (prevents 300% `7236x3240` bug on 2412×1080 displays).
+            - **Mali / Non-Adreno GPU Driver Fix**: Gated `DRIVER_GPU=adreno` & `DRIVER_LIB=libvulkan_freedreno.so` strictly to Qualcomm Adreno GPUs; ARM Mali/MediaTek now uses the clean system Vulkan driver with Turnip/Freedreno env vars disabled.
+            - **JVM Sanitization & RAM Cap**: Regex-strips malformed/duplicate `--Xms`/`--Xmx`/`-xms`/`-xmx` typos so the RAM slider is the single source of truth, caps slider max at `6144 MB` (auto-RAM stays `3072–4096 MB`), and upgrades defaults to `-XX:+UseG1GC -XX:+UnlockExperimentalVMOptions -XX:+DisableExplicitGC -XX:MaxGCPauseMillis=35 -XX:G1NewSizePercent=20 -XX:G1ReservePercent=20 -XX:G1HeapRegionSize=32M`.
+
+            ### New: In-Game `Abyss Wardrobe` Mod (Multi-Version Fabric)
+            - Automatically bundled/installed (`1.20.4 – 1.21.11` Fabric via `Abhayni/AbyssWardrobeMod` + offline bundled `1.21.4` & `1.21.1`).
+            - Auto-syncs active Skin & Abyss Cape to `<gameDir>/abyss_wardrobe/` before launch. Press **`K`** or Pause Menu **`✦ Wardrobe`** to swap skins & capes live in-game!
           files: ZalithLauncher/build/outputs/apk/debug/*.apk
           make_latest: "true"

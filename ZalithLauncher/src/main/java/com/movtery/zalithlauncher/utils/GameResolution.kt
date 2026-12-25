@@ -29,7 +29,7 @@ import com.movtery.zalithlauncher.setting.enums.ResolutionRule
 import kotlin.math.roundToInt
 
 private const val CUSTOM_RESOLUTION_MIN_SCALE = 0.2f    // 20%
-private const val CUSTOM_RESOLUTION_MAX_SCALE = 3f      // 300%
+private const val CUSTOM_RESOLUTION_MAX_SCALE = 1.0f    // 100% max safe cap
 
 /**
  * 自定义分辨率的合法范围
@@ -69,8 +69,7 @@ data class GameDisplayLayout(
 
 /**
  * 根据规则计算游戏的渲染分辨率
- * 自定义规则下，宽高限制在屏幕真实尺寸的 20%–300% 以内，
- * 非正数视为未初始化，回退为屏幕尺寸
+ * 安全上限为设备真实屏幕尺寸的 100%，避免 300% (如 7236x3240) 异常放大
  */
 fun computeGameRenderSize(
     screenSize: IntSize,
@@ -83,16 +82,18 @@ fun computeGameRenderSize(
         fun fixCustomSide(value: Int, screenSide: Int): Int {
             val sanitized = value.takeIf { it > 0 } ?: screenSide
             return getDisplayFriendlyRes(sanitized.coerceIn(customResolutionRange(screenSide)), 1f)
+                .coerceIn(2, screenSide.coerceAtLeast(2))
         }
         IntSize(
             width = fixCustomSide(customWidth, screenSize.width),
             height = fixCustomSide(customHeight, screenSize.height)
         )
     } else {
-        val scale = percentage / 100f
+        val safePercentage = percentage.coerceIn(25, 100)
+        val scale = safePercentage / 100f
         IntSize(
-            width = getDisplayFriendlyRes(screenSize.width, scale),
-            height = getDisplayFriendlyRes(screenSize.height, scale)
+            width = getDisplayFriendlyRes(screenSize.width, scale).coerceIn(2, screenSize.width.coerceAtLeast(2)),
+            height = getDisplayFriendlyRes(screenSize.height, scale).coerceIn(2, screenSize.height.coerceAtLeast(2))
         )
     }
 }

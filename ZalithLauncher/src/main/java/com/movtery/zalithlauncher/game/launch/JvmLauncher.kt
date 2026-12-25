@@ -85,7 +85,8 @@ open class JvmLauncher(
 
     override fun initEnv(screenSize: IntSize): MutableMap<String, String> {
         val envMap = super.initEnv(screenSize)
-        envMap["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = if (RendererSettings.zinkPreferSystemDriver.getValue()) "1" else "0"
+        envMap["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] =
+            if (!com.movtery.zalithlauncher.utils.isAdrenoGPU() || RendererSettings.zinkPreferSystemDriver.getValue()) "1" else "0"
         return envMap
     }
 

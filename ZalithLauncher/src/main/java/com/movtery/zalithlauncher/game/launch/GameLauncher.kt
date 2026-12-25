@@ -204,11 +204,26 @@ class GameLauncher(
     override fun initEnv(screenSize: IntSize): MutableMap<String, String> {
         val envMap = super.initEnv(screenSize)
 
+        val onAdreno = com.movtery.zalithlauncher.utils.isAdrenoGPU()
         val driver = DriverPluginManager.getDriver(version.getDriver())
-        envMap["DRIVER_PATH"] = driver.path
-        envMap["DRIVER_LIB"] = driver.lib
-        envMap["DRIVER_GPU"] = driver.gpu.id
-        envMap["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = if (version.isZinkPreferSystemDriverEnabled()) "1" else "0"
+        val isDriverCompatible = (onAdreno && !version.isZinkPreferSystemDriverEnabled()) ||
+            (driver.gpu != com.movtery.zalithlauncher.game.plugin.driver.DriverGpu.ADRENO && driver.lib.isNotBlank())
+
+        if (isDriverCompatible && driver.lib.isNotBlank()) {
+            envMap["DRIVER_PATH"] = driver.path
+            envMap["DRIVER_LIB"] = driver.lib
+            envMap["DRIVER_GPU"] = driver.gpu.id
+            envMap["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = if (version.isZinkPreferSystemDriverEnabled()) "1" else "0"
+        } else {
+            // Non-Adreno GPUs (e.g., ARM Mali on MediaTek Dimensity) must use system driver
+            envMap.remove("DRIVER_PATH")
+            envMap.remove("DRIVER_LIB")
+            envMap.remove("DRIVER_GPU")
+            envMap.remove("FD_DEV_FEATURES")
+            envMap.remove("TU_DEBUG")
+            envMap["POJAV_ZINK_PREFER_SYSTEM_DRIVER"] = "1"
+            Logger.info(TAG, "Non-Adreno GPU or system driver selected: using system Vulkan driver (Freedreno/Turnip disabled)")
+        }
 
         checkAndUsedJSPH(envMap, runtime)
         version.getVersionInfo()?.loaderInfos?.forEach { info ->
@@ -270,6 +285,14 @@ class GameLauncher(
         val gameDirPath = version.getGameDir()
 
         disableSplash(gameDirPath)
+
+        // Sync active launcher Skin & Abyss Cape + auto-install Abyss Wardrobe mod for Fabric
+        com.movtery.zalithlauncher.game.abyss.AbyssWardrobeSync.syncAndInstall(
+            context = activity,
+            gameDir = gameDirPath,
+            account = usingAccount,
+            version = version
+        )
 
         version.getVersionInfo()?.let { versionInfo ->
             if (
