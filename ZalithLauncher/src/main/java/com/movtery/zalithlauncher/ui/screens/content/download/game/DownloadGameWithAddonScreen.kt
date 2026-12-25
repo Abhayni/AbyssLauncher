@@ -223,7 +223,6 @@ fun DownloadGameWithAddonScreen(
     onInstall: (GameDownloadInfo) -> Unit = {}
 ) {
     val loaderSupports = rememberLoaderVerSupports(key.gameVersion)
-    var wantAbyssFpsMods by remember(key.gameVersion) { mutableStateOf(true) }
 
     val viewModel = viewModel(
         key = key.toString() + "_" + loaderSupports
@@ -278,7 +277,7 @@ fun DownloadGameWithAddonScreen(
                                 .takeIf { loaderSupports.isQuiltSupports },
                             quiltAPI = viewModel.currentAddon.quiltAPIVersion.value
                                 .takeIf { loaderSupports.isQuiltSupports },
-                            installAbyssFpsMods = wantAbyssFpsMods && selectedFabric != null
+                            installAbyssFpsMods = false
                         )
                     )
                 }
@@ -373,52 +372,6 @@ fun DownloadGameWithAddonScreen(
                         ) { viewModel.reloadFabricAPI() }
                     }
 
-                    AnimatedItem { ctx ->
-                        AnimatedVisibility(
-                            visible = viewModel.currentAddon.fabricVersion.value != null
-                        ) {
-                            androidx.compose.material3.Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(bottom = 12.dp)
-                                    .animated(ctx),
-                                shape = MaterialTheme.shapes.large,
-                                color = Color(0xFF10162B),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    width = 1.5.dp,
-                                    brush = androidx.compose.ui.graphics.Brush.linearGradient(
-                                        listOf(Color(0xFFA78BFA), Color(0xFF22D3EE))
-                                    )
-                                ),
-                                onClick = { wantAbyssFpsMods = !wantAbyssFpsMods }
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "Do you want FPS Mods?",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = Color(0xFF22D3EE)
-                                        )
-                                        Text(
-                                            text = "Auto-install Abyss Core (15 mods: Sodium, Lithium, FerriteCore, ImmediatelyFast, EntityCulling, ModernFix, WaveyCapes & more) compatible with Fabric ${key.gameVersion} into this version's mods/ folder.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = Color(0xFFC4CEF0)
-                                        )
-                                    }
-                                    Spacer(Modifier.width(12.dp))
-                                    androidx.compose.material3.Switch(
-                                        checked = wantAbyssFpsMods,
-                                        onCheckedChange = { wantAbyssFpsMods = it }
-                                    )
-                                }
-                            }
-                        }
-                    }
                 }
 
                 if (loaderSupports.isLegacyFabricSupports) {

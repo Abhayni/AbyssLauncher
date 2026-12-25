@@ -286,12 +286,11 @@ class GameLauncher(
 
         disableSplash(gameDirPath)
 
-        // Sync active launcher Skin & Abyss Cape + auto-install Abyss Wardrobe mod for Fabric
-        com.movtery.zalithlauncher.game.abyss.AbyssWardrobeSync.syncAndInstall(
+        // Sync active launcher Skin & Abyss Cape PNGs (mods are installed explicitly via Abyss Core in Mods screen)
+        com.movtery.zalithlauncher.game.abyss.AbyssWardrobeSync.syncTexturesOnly(
             context = activity,
             gameDir = gameDirPath,
-            account = usingAccount,
-            version = version
+            account = usingAccount
         )
 
         version.getVersionInfo()?.let { versionInfo ->

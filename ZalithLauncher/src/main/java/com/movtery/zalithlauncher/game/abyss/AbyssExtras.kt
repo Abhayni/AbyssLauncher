@@ -259,12 +259,7 @@ object AbyssFpsModsAutoInstaller {
                 Logger.warning(TAG, "Failed to install $displayName for MC $gameVersion: ${e.message}")
             }
         }
-        // Also auto-install Abyss Wardrobe mod (in-game Skin & Abyss Cape swapper)
-        if (AbyssWardrobeSync.ensureModJarInstalled(null, tempModsDir, gameVersion)) {
-            installed++
-            Logger.info(TAG, "Auto-installed Abyss Wardrobe mod for MC $gameVersion")
-        }
-        onStatus("Abyss FPS Pack + Wardrobe ready: $installed installed, $skipped skipped", 1f)
+        onStatus("Modrinth FPS mods done: $installed installed, $skipped skipped", 0.94f)
         installed to skipped
     }
 

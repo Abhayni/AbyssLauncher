@@ -24,6 +24,7 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.horizontalScroll
@@ -630,6 +631,206 @@ fun ModsManagerScreen(
                     submitError = submitError,
                     enabled = loadingState is LoadingState.None,
                 )
+
+                var showAbyssCoreDialog by remember { mutableStateOf(false) }
+                var abyssCoreStatus by remember { mutableStateOf("Ready to install 15 FPS mods + Abyss Wardrobe v1.2.1") }
+                var abyssCoreProgress by remember { mutableStateOf(0f) }
+                var abyssCoreRunning by remember { mutableStateOf(false) }
+                var abyssCoreDone by remember { mutableStateOf(false) }
+                val coreScope = androidx.compose.runtime.rememberCoroutineScope()
+                val mcVersionStr = remember(version) {
+                    version.getVersionInfo()?.minecraftVersion ?: version.getVersionName()
+                }
+                val isFabricInstance = remember(version) {
+                    version.getVersionInfo()?.hasLoader(
+                        com.movtery.zalithlauncher.game.addons.modloader.ModLoader.FABRIC
+                    ) == true
+                }
+
+                // Single prominent "Abyss Core" banner/button inside Instance Mods
+                androidx.compose.material3.Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+                    color = Color(0xFF0A1424),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        Color(0x6622D3EE)
+                    ),
+                    onClick = {
+                        if (!abyssCoreRunning) {
+                            showAbyssCoreDialog = true
+                            abyssCoreDone = false
+                            abyssCoreProgress = 0f
+                            abyssCoreStatus = "Starting Abyss Core for MC $mcVersionStr..."
+                        }
+                    }
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(34.dp)
+                                .background(
+                                    Color(0x2822D3EE),
+                                    androidx.compose.foundation.shape.RoundedCornerShape(10.dp)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_download_2_filled),
+                                contentDescription = null,
+                                tint = Color(0xFF22D3EE),
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Abyss Core",
+                                style = MaterialTheme.typography.titleSmall,
+                                color = Color(0xFFECFEFF)
+                            )
+                            Text(
+                                text = if (isFabricInstance) {
+                                    "1-tap install: 15 FPS mods + Abyss Wardrobe v1.2.1 (MC $mcVersionStr)"
+                                } else {
+                                    "Install 15 FPS mods + Abyss Wardrobe v1.2.1 (Fabric recommended)"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFF94A3B8),
+                                maxLines = 1
+                            )
+                        }
+                        androidx.compose.material3.Button(
+                            onClick = {
+                                if (!abyssCoreRunning) {
+                                    showAbyssCoreDialog = true
+                                    abyssCoreDone = false
+                                    abyssCoreProgress = 0f
+                                    abyssCoreStatus = "Starting Abyss Core for MC $mcVersionStr..."
+                                }
+                            },
+                            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                containerColor = Color(0xFF22D3EE),
+                                contentColor = Color(0xFF04131E)
+                            ),
+                            shape = androidx.compose.foundation.shape.RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "Install",
+                                style = MaterialTheme.typography.labelMedium
+                            )
+                        }
+                    }
+                }
+
+                if (showAbyssCoreDialog) {
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = {
+                            if (!abyssCoreRunning) showAbyssCoreDialog = false
+                        },
+                        containerColor = Color(0xFF0A1322),
+                        titleContentColor = Color(0xFFECFEFF),
+                        textContentColor = Color(0xFFCBD5E1),
+                        title = {
+                            Text(text = "Abyss Core • MC $mcVersionStr")
+                        },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(
+                                    text = abyssCoreStatus,
+                                    style = MaterialTheme.typography.bodySmall
+                                )
+                                if (abyssCoreRunning || abyssCoreProgress > 0f) {
+                                    androidx.compose.material3.LinearProgressIndicator(
+                                        progress = { abyssCoreProgress.coerceIn(0f, 1f) },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        color = Color(0xFF22D3EE)
+                                    )
+                                }
+                                Text(
+                                    text = "Includes: Fabric API, Sodium, Lithium, FerriteCore, ImmediatelyFast, EntityCulling, ModernFix, Krypton, BadOptimizations, Dynamic FPS, Mod Menu, Cloth Config, YACL, Zoomify, WaveyCapes + Abyss Wardrobe v1.2.1.",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color(0xFF94A3B8)
+                                )
+                            }
+                        },
+                        confirmButton = {
+                            androidx.compose.material3.Button(
+                                enabled = !abyssCoreRunning,
+                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF22D3EE),
+                                    contentColor = Color(0xFF04131E)
+                                ),
+                                onClick = {
+                                    if (abyssCoreDone) {
+                                        showAbyssCoreDialog = false
+                                        contentManager.refresh()
+                                        return@Button
+                                    }
+                                    abyssCoreRunning = true
+                                    abyssCoreProgress = 0.04f
+                                    abyssCoreStatus = "Preparing mods folder..."
+                                    coreScope.launch {
+                                        val hasFabricApi = withContext(Dispatchers.IO) {
+                                            modsDir.listFiles()?.any {
+                                                it.name.lowercase().startsWith("fabric-api") && it.name.endsWith(".jar")
+                                            } == true
+                                        }
+                                        val (fpsOk, fpsSkip) = com.movtery.zalithlauncher.game.abyss.AbyssFpsModsAutoInstaller.installForVersion(
+                                            gameVersion = mcVersionStr,
+                                            tempModsDir = modsDir,
+                                            skipFabricApi = hasFabricApi,
+                                            onStatus = { msg, p ->
+                                                abyssCoreStatus = msg
+                                                abyssCoreProgress = p
+                                            }
+                                        )
+                                        abyssCoreStatus = "Installing Abyss Wardrobe v1.2.1..."
+                                        abyssCoreProgress = 0.96f
+                                        val wardrobeOk = withContext(Dispatchers.IO) {
+                                            val ok = com.movtery.zalithlauncher.game.abyss.AbyssWardrobeSync.ensureModJarInstalled(
+                                                context = context,
+                                                modsDir = modsDir,
+                                                mcVersion = mcVersionStr
+                                            )
+                                            com.movtery.zalithlauncher.game.abyss.AbyssFpsModsAutoInstaller.writeFpsOptionsIfMissing(
+                                                version.getGameDir()
+                                            )
+                                            ok
+                                        }
+                                        val totalOk = fpsOk + (if (wardrobeOk) 1 else 0)
+                                        val totalSkip = fpsSkip + (if (wardrobeOk) 0 else 1)
+                                        abyssCoreProgress = 1f
+                                        abyssCoreStatus = "Done! $totalOk installed, $totalSkip skipped." +
+                                            if (wardrobeOk) " Press [K] in-game for Wardrobe!" else ""
+                                        abyssCoreRunning = false
+                                        abyssCoreDone = true
+                                        contentManager.refresh()
+                                    }
+                                }
+                            ) {
+                                Text(text = if (abyssCoreDone) "Done" else if (abyssCoreRunning) "Installing..." else "Install All")
+                            }
+                        },
+                        dismissButton = {
+                            if (!abyssCoreRunning && !abyssCoreDone) {
+                                androidx.compose.material3.TextButton(
+                                    onClick = { showAbyssCoreDialog = false }
+                                ) {
+                                    Text(text = "Cancel", color = Color(0xFF94A3B8))
+                                }
+                            }
+                        }
+                    )
+                }
 
                 PullToRefreshLayout(
                     modifier = Modifier

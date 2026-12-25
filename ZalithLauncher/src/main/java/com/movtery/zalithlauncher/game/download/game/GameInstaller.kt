@@ -824,17 +824,8 @@ class GameInstaller(
                     VersionConfig.createIsolation(targetClientDir).save()
                 }
             }
-            if (info.fabric != null) {
-                val targetModsDir = VersionFolders.MOD.getDir(targetClientDir)
-                com.movtery.zalithlauncher.game.abyss.AbyssWardrobeSync.ensureModJarInstalled(
-                    context = context,
-                    modsDir = targetModsDir,
-                    mcVersion = info.gameVersion
-                )
-                if (info.installAbyssFpsMods) {
-                    com.movtery.zalithlauncher.game.abyss.AbyssFpsModsAutoInstaller.writeFpsOptionsIfMissing(targetClientDir)
-                }
-            }
+            // Mods (including Abyss Core + Abyss Wardrobe) are now installed cleanly via the
+            // dedicated "Abyss Core" button inside each instance's Mods screen.
 
             //清除临时游戏目录
             task.updateProgress(-1f)

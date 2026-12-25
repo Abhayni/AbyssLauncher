@@ -23,11 +23,14 @@ object AbyssWardrobeSync {
     private const val TAG = "AbyssWardrobeSync"
     private const val MOD_RELEASE_BASE = "https://github.com/Abhayni/AbyssWardrobeMod/releases/download/v1.2.1"
 
-    fun syncAndInstall(
+    /**
+     * Syncs active Skin & Abyss Cape PNGs + config.json into <gameDir>/abyss_wardrobe/
+     * without downloading or installing any mod JARs during launch.
+     */
+    fun syncTexturesOnly(
         context: Context,
         gameDir: File,
-        account: Account?,
-        version: Version
+        account: Account?
     ) {
         runCatching {
             val wardrobeDir = File(gameDir, "abyss_wardrobe").apply { mkdirs() }
@@ -81,16 +84,15 @@ object AbyssWardrobeSync {
                 })
             }
             configFile.writeText(cfg.toString(2))
-
-            // 4. Auto-install Abyss Wardrobe Fabric mod JAR dynamically for any available Fabric MC version
-            val vInfo = version.getVersionInfo() ?: return
-            if (!vInfo.hasLoader(ModLoader.FABRIC)) return
-            ensureModJarInstalled(context, File(gameDir, "mods"), vInfo.minecraftVersion)
         }.onFailure {
-            Logger.error(TAG, "Failed to sync Abyss Wardrobe", it)
+            Logger.error(TAG, "Failed to sync Abyss Wardrobe textures", it)
         }
     }
 
+    /**
+     * Installs Abyss Wardrobe v1.2.1 JAR into <modsDir> (called explicitly by the Abyss Core button).
+     * Prefers offline bundled JARs (1.21.11, 1.21.4, 1.21.1) before downloading from GitHub Releases.
+     */
     fun ensureModJarInstalled(context: Context?, modsDir: File, mcVersion: String): Boolean {
         modsDir.mkdirs()
         val existing = modsDir.listFiles()?.any {
@@ -99,17 +101,30 @@ object AbyssWardrobeSync {
         if (existing) return true
 
         val jarName = "abyss-wardrobe-$mcVersion-1.2.1.jar"
-        val bundledJarName = "abyss-wardrobe-$mcVersion-1.2.1.jar"
         val destFile = File(modsDir, jarName)
 
-        // First try online v1.2.1 release JAR (1.20.4 - 1.21.11, blur crash fixed), then offline bundled fallback
-        val downloaded = runCatching {
+        // 1. Offline bundled v1.2.1 JAR first (instant for 1.21.11, 1.21.4, 1.21.1)
+        val copied = if (context != null) {
+            runCatching {
+                context.assets.open("abyss_mods/$jarName").use { input ->
+                    destFile.outputStream().use { output -> input.copyTo(output) }
+                }
+                destFile.length() > 1024
+            }.getOrDefault(false)
+        } else false
+        if (copied) {
+            Logger.info(TAG, "Installed bundled $jarName into ${modsDir.absolutePath}")
+            return true
+        }
+
+        // 2. Fallback: download verified v1.2.1 JAR from Abhayni/AbyssWardrobeMod (1.20.4 - 1.21.11)
+        return runCatching {
             val url = URL("$MOD_RELEASE_BASE/$jarName")
             var conn = url.openConnection() as HttpURLConnection
             conn.instanceFollowRedirects = true
             conn.connectTimeout = 8000
             conn.readTimeout = 15000
-            conn.setRequestProperty("User-Agent", "AbyssLauncher/3.1.2")
+            conn.setRequestProperty("User-Agent", "AbyssLauncher/3.2.0")
             if (conn.responseCode in 300..399) {
                 val loc = conn.getHeaderField("Location")
                 if (loc != null) {
@@ -131,15 +146,5 @@ object AbyssWardrobeSync {
                 false
             }
         }.getOrDefault(false)
-        if (downloaded) return true
-
-        return if (context != null) {
-            runCatching {
-                context.assets.open("abyss_mods/$bundledJarName").use { input ->
-                    destFile.outputStream().use { output -> input.copyTo(output) }
-                }
-                destFile.length() > 1024
-            }.getOrDefault(false)
-        } else false
     }
 }

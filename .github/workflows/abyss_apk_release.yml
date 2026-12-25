@@ -44,15 +44,15 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.1.2-abyss
-          name: "Abyss Launcher v3.1.2-abyss (Wardrobe Blur Crash Fix + v1.2.1)"
+          tag_name: v3.2.0-abyss
+          name: "Abyss Launcher v3.2.0-abyss (Abyss Core 1-Tap Mod Installer)"
           body: |
-            ## Abyss Launcher v3.1.2-abyss (arm64-v8a)
+            ## Abyss Launcher v3.2.0-abyss (arm64-v8a)
             Created by **Abhay (@Abhayni)** — Powered by open-source ZalithLauncher 2 engine (GPL-3.0).
 
-            ### Fixed in v3.1.2
-            - Updated bundled/auto-downloaded **`Abyss Wardrobe`** Fabric mod to **`v1.2.1`** (`1.20.4 – 1.21.11`).
-            - Fixes `java.lang.IllegalStateException: Can only blur once per frame` at `AbyssWardrobeScreen.java:176` on Minecraft 1.21.11 Fabric with a single-blur-per-frame guard and Android GPU safe fallback.
-            - Preserves all previous v3.1.1 features and OnePlus CPH2423 / Mali / Resolution / JVM heap fixes.
+            ### New in v3.2.0
+            - **Clean Single `Abyss Core` Button Inside Every Instance's Mods Screen**: Removed unreliable auto-install hooks from Fabric download and game launch. Now tap **`Abyss Core → Install`** inside any instance's **Mods** tab to download all **15 real Modrinth Fabric FPS/QoL mods + `Abyss Wardrobe v1.2.1`** with a live progress bar!
+            - Offline-bundled **`Abyss Wardrobe v1.2.1`** (blur crash fixed!) for MC `1.21.11`, `1.21.4`, and `1.21.1` (plus online download for `1.20.4 – 1.21.10`).
+            - Game launch still syncs your active Skin & Abyss Cape PNGs cleanly (`syncTexturesOnly`) with zero hidden network delays.
           files: ZalithLauncher/build/outputs/apk/debug/*.apk
           make_latest: "true"
