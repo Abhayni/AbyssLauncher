@@ -234,32 +234,38 @@ object AbyssFpsModsAutoInstaller {
         var skipped = 0
         val total = targets.size.coerceAtLeast(1)
 
+        val visitedDeps = mutableSetOf<String>()
+        if (skipFabricApi) visitedDeps.add("fabric-api")
+
         targets.forEachIndexed { idx, (slug, displayName) ->
             val progress = idx.toFloat() / total.toFloat()
-            onStatus("Abyss FPS Pack ($gameVersion): $displayName (${idx + 1}/$total)", progress)
+            onStatus("Abyss Core ($gameVersion): $displayName (${idx + 1}/$total)", progress)
             try {
-                val modFile = resolveLatestFabricJar(slug, gameVersion)
-                if (modFile == null) {
-                    Logger.info(TAG, "No Fabric build for $slug on MC $gameVersion — skipping")
-                    skipped++
-                    return@forEachIndexed
+                val count = AbyssModToolkit.installWithDependencies(
+                    projectIdOrSlug = slug,
+                    mcVersion = gameVersion,
+                    modsDir = tempModsDir,
+                    loader = "fabric",
+                    visited = visitedDeps
+                )
+                if (count > 0) {
+                    installed += count
+                    Logger.info(TAG, "Installed $displayName (+deps=$count) for MC $gameVersion")
+                } else {
+                    // Check if already installed or unsupported
+                    val modFile = resolveLatestFabricJar(slug, gameVersion)
+                    if (modFile != null && File(tempModsDir, modFile.filename).isFile) {
+                        installed++
+                    } else {
+                        skipped++
+                    }
                 }
-                val outputFile = File(tempModsDir, modFile.filename)
-                if (!outputFile.isFile || outputFile.length() != modFile.size) {
-                    downloadFile(
-                        url = modFile.url,
-                        outputFile = outputFile,
-                        sizeCallback = {}
-                    )
-                }
-                installed++
-                Logger.info(TAG, "Installed $displayName (${modFile.filename}) for MC $gameVersion")
             } catch (e: Exception) {
                 skipped++
                 Logger.warning(TAG, "Failed to install $displayName for MC $gameVersion: ${e.message}")
             }
         }
-        onStatus("Modrinth FPS mods done: $installed installed, $skipped skipped", 0.94f)
+        onStatus("Modrinth FPS mods + deps done: $installed ready, $skipped skipped", 0.94f)
         installed to skipped
     }
 

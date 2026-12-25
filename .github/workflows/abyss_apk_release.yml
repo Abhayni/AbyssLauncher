@@ -44,15 +44,16 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.2.0-abyss
-          name: "Abyss Launcher v3.2.0-abyss (Abyss Core 1-Tap Mod Installer)"
+          tag_name: v3.3.0-abyss
+          name: "Abyss Launcher v3.3.0-abyss (Crash Fixer, Auto-Tune GC, Dep Resolver & Updates)"
           body: |
-            ## Abyss Launcher v3.2.0-abyss (arm64-v8a)
-            Created by **Abhay (@Abhayni)** — Powered by open-source ZalithLauncher 2 engine (GPL-3.0).
+            ## Abyss Launcher v3.3.0-abyss (arm64-v8a)
+            Created by **Abhay (@Abhayni)** — Powered by ZalithLauncher 2 engine & toolkit ideas adapted from [`millida/launcher`](https://github.com/millida/launcher) (GPL-3.0).
 
-            ### New in v3.2.0
-            - **Clean Single `Abyss Core` Button Inside Every Instance's Mods Screen**: Removed unreliable auto-install hooks from Fabric download and game launch. Now tap **`Abyss Core → Install`** inside any instance's **Mods** tab to download all **15 real Modrinth Fabric FPS/QoL mods + `Abyss Wardrobe v1.2.1`** with a live progress bar!
-            - Offline-bundled **`Abyss Wardrobe v1.2.1`** (blur crash fixed!) for MC `1.21.11`, `1.21.4`, and `1.21.1` (plus online download for `1.20.4 – 1.21.10`).
-            - Game launch still syncs your active Skin & Abyss Cape PNGs cleanly (`syncTexturesOnly`) with zero hidden network delays.
+            ### New in v3.3.0
+            - **Smart Crash Fixer**: Scans `crash-reports/`, `logs/latest.log`, and `hs_err_pid*.log` with 1-tap fixes (Wardrobe blur crash → `v1.2.1`, missing Fabric dependencies via Modrinth, OOM Auto-Tune, safe Mali/system GPU driver, Mixin culprit disable, Java version guide).
+            - **Auto-Tune RAM & Low-Pause G1GC**: Detects heavy mods (`Distant Horizons`, `Create`, `GregTech`, `Iris`, `Terralith`, etc.) + shaders + device RAM to apply a safe Android heap and low-pause G1GC flags.
+            - **SHA-1 Batch Mod Updates + MurmurHash2 Fingerprinting**: Scans installed JARs, computes CurseForge-compatible MurmurHash2 fingerprints + SHA-1 hashes, and checks/updates Modrinth mods in 1 tap.
+            - **Recursive Dependency Resolver**: `Abyss Core` automatically resolves required Modrinth dependencies!
           files: ZalithLauncher/build/outputs/apk/debug/*.apk
           make_latest: "true"

@@ -832,6 +832,294 @@ fun ModsManagerScreen(
                     )
                 }
 
+                // Abyss Tools strip (inspired by millida/launcher GPL-3.0): Crash Fixer, Auto-Tune, Updates
+                var showCrashDialog by remember { mutableStateOf(false) }
+                var crashLoading by remember { mutableStateOf(false) }
+                var crashReport by remember { mutableStateOf<com.movtery.zalithlauncher.game.abyss.AbyssCrashReport?>(null) }
+                var crashActionMsg by remember { mutableStateOf<String?>(null) }
+
+                var showTuneDialog by remember { mutableStateOf(false) }
+                var tuneResult by remember { mutableStateOf<com.movtery.zalithlauncher.game.abyss.AbyssTuningResult?>(null) }
+                var tuneAppliedMsg by remember { mutableStateOf<String?>(null) }
+
+                var showUpdatesDialog by remember { mutableStateOf(false) }
+                var updatesLoading by remember { mutableStateOf(false) }
+                var updateCandidates by remember { mutableStateOf<List<com.movtery.zalithlauncher.game.abyss.ModUpdateCandidate>>(emptyList()) }
+                var updatesStatus by remember { mutableStateOf("") }
+                var fingerprintsCount by remember { mutableStateOf(0) }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp)
+                        .padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = {
+                            showCrashDialog = true
+                            crashLoading = true
+                            crashActionMsg = null
+                            coreScope.launch {
+                                crashReport = com.movtery.zalithlauncher.game.abyss.AbyssCrashFixer.analyze(
+                                    context = context,
+                                    version = version,
+                                    mcVersion = mcVersionStr
+                                )
+                                crashLoading = false
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x55F43F5E)),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                    ) {
+                        Text("Crash Fixer", style = MaterialTheme.typography.labelSmall, color = Color(0xFFFDA4AF), maxLines = 1)
+                    }
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = {
+                            showTuneDialog = true
+                            tuneAppliedMsg = null
+                            val totalRam = com.movtery.zalithlauncher.game.abyss.AbyssTuning.deviceTotalRamMb(context)
+                            tuneResult = com.movtery.zalithlauncher.game.abyss.AbyssTuning.compute(
+                                gameDir = version.getGameDir(),
+                                totalRamMb = totalRam
+                            )
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x5538BDF8)),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                    ) {
+                        Text("Auto-Tune", style = MaterialTheme.typography.labelSmall, color = Color(0xFF7DD3FC), maxLines = 1)
+                    }
+                    androidx.compose.material3.OutlinedButton(
+                        onClick = {
+                            showUpdatesDialog = true
+                            updatesLoading = true
+                            updatesStatus = "Hashing JARs (SHA-1 + MurmurHash2)..."
+                            coreScope.launch {
+                                val fps = com.movtery.zalithlauncher.game.abyss.AbyssModToolkit.scanFingerprints(modsDir)
+                                fingerprintsCount = fps.size
+                                val loader = if (isFabricInstance) "fabric" else "forge"
+                                updatesStatus = "Checking Modrinth updates for $mcVersionStr..."
+                                val found = com.movtery.zalithlauncher.game.abyss.AbyssModToolkit.checkModrinthUpdates(
+                                    modsDir = modsDir,
+                                    mcVersion = mcVersionStr,
+                                    loader = loader
+                                )
+                                updateCandidates = found
+                                updatesStatus = if (found.isEmpty()) {
+                                    "All ${fps.size} scanned mods are up to date!"
+                                } else {
+                                    "Found ${found.size} update(s) across ${fps.size} fingerprinted mods."
+                                }
+                                updatesLoading = false
+                            }
+                        },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x5534D399)),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                    ) {
+                        Text("Updates", style = MaterialTheme.typography.labelSmall, color = Color(0xFF6EE7B7), maxLines = 1)
+                    }
+                }
+
+                if (showCrashDialog) {
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { if (!crashLoading) showCrashDialog = false },
+                        containerColor = Color(0xFF0A1322),
+                        titleContentColor = Color(0xFFECFEFF),
+                        textContentColor = Color(0xFFCBD5E1),
+                        title = { Text("Abyss Crash Fixer") },
+                        text = {
+                            if (crashLoading) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    CircularProgressIndicator(modifier = Modifier.size(18.dp), color = Color(0xFF22D3EE), strokeWidth = 2.dp)
+                                    Text("Analyzing crash-reports & latest.log...", style = MaterialTheme.typography.bodySmall)
+                                }
+                            } else {
+                                val r = crashReport
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (r != null) {
+                                        Text(r.title, style = MaterialTheme.typography.titleSmall, color = Color(0xFF22D3EE))
+                                        Text(r.cause, style = MaterialTheme.typography.bodySmall)
+                                        Text(
+                                            "Recommended Java for MC $mcVersionStr: Java ${r.recommendedJava}" +
+                                                (r.logSource?.let { " • Source: $it" } ?: ""),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color(0xFF94A3B8)
+                                        )
+                                        r.actions.forEach { act ->
+                                            androidx.compose.material3.Button(
+                                                onClick = {
+                                                    crashLoading = true
+                                                    coreScope.launch {
+                                                        crashActionMsg = com.movtery.zalithlauncher.game.abyss.AbyssCrashFixer.executeFix(
+                                                            context = context,
+                                                            version = version,
+                                                            mcVersion = mcVersionStr,
+                                                            action = act
+                                                        )
+                                                        crashLoading = false
+                                                        contentManager.refresh()
+                                                    }
+                                                },
+                                                modifier = Modifier.fillMaxWidth(),
+                                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                                    containerColor = Color(0xFF22D3EE),
+                                                    contentColor = Color(0xFF04131E)
+                                                ),
+                                                shape = RoundedCornerShape(10.dp)
+                                            ) {
+                                                Text(act.label, style = MaterialTheme.typography.labelMedium)
+                                            }
+                                        }
+                                    }
+                                    crashActionMsg?.let { msg ->
+                                        Text(msg, style = MaterialTheme.typography.labelMedium, color = Color(0xFF6EE7B7))
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            androidx.compose.material3.TextButton(onClick = { showCrashDialog = false }) {
+                                Text("Close", color = Color(0xFF22D3EE))
+                            }
+                        }
+                    )
+                }
+
+                if (showTuneDialog) {
+                    val res = tuneResult
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { showTuneDialog = false },
+                        containerColor = Color(0xFF0A1322),
+                        titleContentColor = Color(0xFFECFEFF),
+                        textContentColor = Color(0xFFCBD5E1),
+                        title = { Text("Auto-Tune RAM & G1GC") },
+                        text = {
+                            if (res != null) {
+                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    Text(
+                                        "Recommended Heap: ${res.recommendedRamMb} MB",
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = Color(0xFF22D3EE)
+                                    )
+                                    res.reasons.forEach { line ->
+                                        Text("• $line", style = MaterialTheme.typography.bodySmall)
+                                    }
+                                    tuneAppliedMsg?.let { msg ->
+                                        Text(msg, style = MaterialTheme.typography.labelMedium, color = Color(0xFF6EE7B7))
+                                    }
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            androidx.compose.material3.Button(
+                                onClick = {
+                                    if (res != null) {
+                                        com.movtery.zalithlauncher.game.abyss.AbyssTuning.applyToVersion(version, res)
+                                        tuneAppliedMsg = "Saved ${res.recommendedRamMb} MB + G1GC flags to this instance!"
+                                    }
+                                },
+                                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF22D3EE),
+                                    contentColor = Color(0xFF04131E)
+                                )
+                            ) {
+                                Text("Apply")
+                            }
+                        },
+                        dismissButton = {
+                            androidx.compose.material3.TextButton(onClick = { showTuneDialog = false }) {
+                                Text("Close", color = Color(0xFF94A3B8))
+                            }
+                        }
+                    )
+                }
+
+                if (showUpdatesDialog) {
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { if (!updatesLoading) showUpdatesDialog = false },
+                        containerColor = Color(0xFF0A1322),
+                        titleContentColor = Color(0xFFECFEFF),
+                        textContentColor = Color(0xFFCBD5E1),
+                        title = { Text("Mod Updates & Fingerprints") },
+                        text = {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text(updatesStatus, style = MaterialTheme.typography.bodySmall)
+                                if (updatesLoading) {
+                                    androidx.compose.material3.LinearProgressIndicator(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        color = Color(0xFF22D3EE)
+                                    )
+                                }
+                                if (fingerprintsCount > 0 && !updatesLoading) {
+                                    Text(
+                                        "Scanned $fingerprintsCount JAR(s) with SHA-1 & CurseForge MurmurHash2.",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFF94A3B8)
+                                    )
+                                }
+                                updateCandidates.take(6).forEach { upd ->
+                                    Text(
+                                        "↑ ${upd.file.name} → ${upd.newVersionNumber}",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFF6EE7B7),
+                                        maxLines = 1
+                                    )
+                                }
+                                if (updateCandidates.size > 6) {
+                                    Text(
+                                        "+${updateCandidates.size - 6} more update(s)",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = Color(0xFF94A3B8)
+                                    )
+                                }
+                            }
+                        },
+                        confirmButton = {
+                            if (updateCandidates.isNotEmpty() && !updatesLoading) {
+                                androidx.compose.material3.Button(
+                                    onClick = {
+                                        updatesLoading = true
+                                        coreScope.launch {
+                                            var ok = 0
+                                            updateCandidates.forEachIndexed { idx, c ->
+                                                updatesStatus = "Updating ${idx + 1}/${updateCandidates.size}: ${c.newFilename}"
+                                                if (com.movtery.zalithlauncher.game.abyss.AbyssModToolkit.applyModUpdate(c)) ok++
+                                            }
+                                            updatesStatus = "Updated $ok/${updateCandidates.size} mods!"
+                                            updateCandidates = emptyList()
+                                            updatesLoading = false
+                                            contentManager.refresh()
+                                        }
+                                    },
+                                    colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                                        containerColor = Color(0xFF22D3EE),
+                                        contentColor = Color(0xFF04131E)
+                                    )
+                                ) {
+                                    Text("Update All")
+                                }
+                            } else {
+                                androidx.compose.material3.TextButton(onClick = { showUpdatesDialog = false }) {
+                                    Text("Close", color = Color(0xFF22D3EE))
+                                }
+                            }
+                        },
+                        dismissButton = {
+                            if (updateCandidates.isNotEmpty() && !updatesLoading) {
+                                androidx.compose.material3.TextButton(onClick = { showUpdatesDialog = false }) {
+                                    Text("Cancel", color = Color(0xFF94A3B8))
+                                }
+                            }
+                        }
+                    )
+                }
+
                 PullToRefreshLayout(
                     modifier = Modifier
                         .fillMaxWidth()
