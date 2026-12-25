@@ -27,6 +27,14 @@ import kotlin.math.atan2
 import kotlin.math.sin
 import kotlin.math.sqrt
 
+/**
+ * Abyss Launcher independent 3D animation toggles for Home & Wardrobe character previews.
+ */
+object AbyssPetAnimConfig {
+    @Volatile var characterAnimationEnabled: Boolean = true
+    @Volatile var capeAnimationEnabled: Boolean = true
+}
+
 /** 攻击动画时长 (20 tick/s 下的 6 tick) */
 internal const val SWING_SECONDS: Float = 0.30f
 
@@ -667,14 +675,34 @@ internal class Skeleton internal constructor(
         updateWithRig(GazeRig.legacy(view), dt)
     }
 
+    private var abyssCapeTime: Float = 0f
+
     /** 场景路径入口：注视解算经活相机视图基。 */
     fun updateWithRig(rig: GazeRig, dt: Float) {
         // 负间隔非法：平滑系数与动画进度都不允许倒退。
         val dt = maxOf(dt, 0f)
-        advance(dt)
-        blended()
-        System.arraycopy(targets.translations, 0, translations, 0, targets.translations.size)
-        System.arraycopy(targets.rotations, 0, rotations, 0, targets.rotations.size)
+        if (AbyssPetAnimConfig.characterAnimationEnabled) {
+            advance(dt)
+            blended()
+            System.arraycopy(targets.translations, 0, translations, 0, targets.translations.size)
+            System.arraycopy(targets.rotations, 0, rotations, 0, targets.rotations.size)
+        } else {
+            restSnapshotInto(targets)
+            System.arraycopy(targets.translations, 0, translations, 0, targets.translations.size)
+            System.arraycopy(targets.rotations, 0, rotations, 0, targets.rotations.size)
+        }
+
+        // Abyss Launcher independent cape wind-sway animation
+        joints.cape?.let { cape ->
+            if (AbyssPetAnimConfig.capeAnimationEnabled) {
+                abyssCapeTime += dt
+                val swayX = PI.toFloat() * 0.11f + sin(abyssCapeTime * 2.15f) * 0.13f
+                val swayZ = sin(abyssCapeTime * 1.25f) * 0.06f
+                capeQuatInto(swayX, swayZ, rotations, cape * 4)
+            } else {
+                capeQuatInto(PI.toFloat() * 0.06f, 0f, rotations, cape * 4)
+            }
+        }
 
         // 整体偏航平滑。
         modelYawState += (yawTarget - modelYawState) * (1f - expf(-dt / tauYaw))

@@ -385,18 +385,29 @@ private fun ActionsLayout(
             }
         }
 
+        val abyssCapePreset = com.movtery.zalithlauncher.setting.LauncherSettings.abyssCapePreset.state
+        val charAnimEnabled = com.movtery.zalithlauncher.setting.LauncherSettings.abyssCharacterAnimation.state
+        val capeAnimEnabled = com.movtery.zalithlauncher.setting.LauncherSettings.abyssCapeAnimation.state
+        LaunchedEffect(charAnimEnabled, capeAnimEnabled) {
+            com.movtery.petlib.engine.AbyssPetAnimConfig.characterAnimationEnabled = charAnimEnabled
+            com.movtery.petlib.engine.AbyssPetAnimConfig.capeAnimationEnabled = capeAnimEnabled
+        }
+
         val previewShowCape = shellState?.preview?.showCape != false
         val previewCapeFile = shellState?.preview?.capeFile
         var capeBytes by remember { mutableStateOf<ByteArray?>(null) }
-        LaunchedEffect(account, refreshWardrobe, previewShowCape, previewCapeFile) {
+        LaunchedEffect(account, refreshWardrobe, previewShowCape, previewCapeFile, abyssCapePreset) {
             capeBytes = withContext(Dispatchers.IO) {
                 when {
                     !previewShowCape -> null
                     previewCapeFile != null -> previewCapeFile.takeIf { it.isFile }?.readBytes()
-                    else -> account?.let {
-                        runCatching { AccountCapeStore.currentCape(it)?.bytes }
-                            .onFailure { e -> Logger.error(TAG, "Failed to resolve the account cape", e) }
-                            .getOrNull()
+                    else -> {
+                        val accountCape = account?.let {
+                            runCatching { AccountCapeStore.currentCape(it)?.bytes }
+                                .onFailure { e -> Logger.error(TAG, "Failed to resolve the account cape", e) }
+                                .getOrNull()
+                        }
+                        accountCape ?: com.movtery.zalithlauncher.game.abyss.AbyssCapeManager.activeCapeBytes(context)
                     }
                 }
             }
@@ -430,6 +441,8 @@ private fun ActionsLayout(
                 cape = capeBytes,
                 arm = armModel,
                 yaw = previewYaw,
+                animation = if (charAnimEnabled) com.movtery.petlib.PetAnimation.Idle else null,
+                tapReaction = if (charAnimEnabled) com.movtery.petlib.PetTapReaction.Squash else com.movtery.petlib.PetTapReaction.None,
                 nameTag = if (shellState != null) account?.username else null,
                 nameTagClearance = shellState != null
             )

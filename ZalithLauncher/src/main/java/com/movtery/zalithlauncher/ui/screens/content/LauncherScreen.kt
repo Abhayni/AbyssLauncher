@@ -1,4 +1,4 @@
-﻿/*
+/*
  * Zalith Launcher 2
  * Copyright (C) 2025-2026 MovTery <movtery228@qq.com> and contributors
  *
@@ -537,13 +537,29 @@ private fun PetModelContent(
         }
     }
     val armModel = skin?.model?.toArmModel()
+    val abyssCapePreset = LauncherSettings.abyssCapePreset.state
+    val showCapeOnHome = LauncherSettings.abyssShowCapeOnHome.state
+    val charAnimEnabled = LauncherSettings.abyssCharacterAnimation.state
+    val capeAnimEnabled = LauncherSettings.abyssCapeAnimation.state
+    val homeContext = androidx.compose.ui.platform.LocalContext.current
+
+    LaunchedEffect(charAnimEnabled, capeAnimEnabled) {
+        com.movtery.petlib.engine.AbyssPetAnimConfig.characterAnimationEnabled = charAnimEnabled
+        com.movtery.petlib.engine.AbyssPetAnimConfig.capeAnimationEnabled = capeAnimEnabled
+    }
+
     var capeBytes by remember { mutableStateOf<ByteArray?>(null) }
-    LaunchedEffect(account, refreshWardrobe) {
+    LaunchedEffect(account, refreshWardrobe, abyssCapePreset, showCapeOnHome) {
         capeBytes = withContext(Dispatchers.IO) {
-            account?.let {
-                runCatching { AccountCapeStore.currentCape(it)?.bytes }
-                    .onFailure { Logger.error(TAG, "Failed to resolve the account cape", it) }
-                    .getOrNull()
+            if (!showCapeOnHome) {
+                null
+            } else {
+                val accountCape = account?.let {
+                    runCatching { AccountCapeStore.currentCape(it)?.bytes }
+                        .onFailure { Logger.error(TAG, "Failed to resolve the account cape", it) }
+                        .getOrNull()
+                }
+                accountCape ?: com.movtery.zalithlauncher.game.abyss.AbyssCapeManager.activeCapeBytes(homeContext)
             }
         }
     }
@@ -555,9 +571,9 @@ private fun PetModelContent(
         arm = armModel,
         yaw = yaw,
         lightAzimuth = lightAzimuth,
-        animation = PetAnimation.Idle,
-        tapReaction = PetTapReaction.Interact,
-        dragYaw = false
+        animation = if (charAnimEnabled) PetAnimation.Idle else null,
+        tapReaction = if (charAnimEnabled) PetTapReaction.Interact else PetTapReaction.None,
+        dragYaw = true
     )
 }
 

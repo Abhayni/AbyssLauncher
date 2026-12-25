@@ -134,6 +134,21 @@ object LauncherSettings : SettingsRegistry() {
     val abyssCapePreset = enumSetting("abyssCapePreset", AbyssCapePreset.ABYSS_VOID)
 
     /**
+     * Show active Abyss cape on the 3D Home screen character
+     */
+    val abyssShowCapeOnHome = boolSetting("abyssShowCapeOnHome", true)
+
+    /**
+     * Enable 3D character body/idle/interact animation independently from cape animation
+     */
+    val abyssCharacterAnimation = boolSetting("abyssCharacterAnimation", true)
+
+    /**
+     * Enable flowing wind-sway 3D cape animation independently from character animation
+     */
+    val abyssCapeAnimation = boolSetting("abyssCapeAnimation", true)
+
+    /**
      * 资源平台下载源
      */
     val addonPlatformSource = enumSetting(

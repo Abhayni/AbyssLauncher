@@ -1,5 +1,5 @@
 /*
- * Abyss Launcher — Capes Studio & Merged FPS Core Modpack Helper
+ * Abyss Launcher — Capes Studio, Merged FPS Core Modpack & Auto Fabric FPS Installer
  * Created by Abhay (@Abhayni) — Engine powered by ZalithLauncher 2 (GPL-3.0)
  */
 
@@ -13,8 +13,16 @@ import androidx.compose.runtime.compositionLocalOf
 import com.movtery.zalithlauncher.game.account.wardrobe.cape.validateCapePng
 import com.movtery.zalithlauncher.setting.AbyssCapePreset
 import com.movtery.zalithlauncher.setting.LauncherSettings
+import com.movtery.zalithlauncher.utils.logging.Logger
+import com.movtery.zalithlauncher.utils.network.downloadFile
 import com.movtery.zalithlauncher.viewmodel.ModpackImportViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
 import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 
 /**
  * Provides access to the launcher's native ModpackImportViewModel from Home/Settings cards.
@@ -30,6 +38,24 @@ object AbyssCapeManager {
 
     fun customCapeFile(context: Context): File =
         File(capesDir(context), "custom_cape.png")
+
+    fun hasCustomCape(context: Context): Boolean = customCapeFile(context).isFile
+
+    /**
+     * Returns PNG bytes for the active Abyss Cape (auto-seeding the selected built-in preset
+     * on first read so the 3D character shows the cape immediately on fresh install).
+     */
+    fun activeCapeBytes(context: Context): ByteArray? {
+        val preset = LauncherSettings.abyssCapePreset.getValue()
+        if (preset == AbyssCapePreset.NONE) return null
+        val active = activeCapeFile(context)
+        if (active.isFile) {
+            return runCatching { active.readBytes() }.getOrNull()
+        }
+        return if (applyPreset(context, preset) && active.isFile) {
+            runCatching { active.readBytes() }.getOrNull()
+        } else null
+    }
 
     fun applyPreset(context: Context, preset: AbyssCapePreset): Boolean {
         return try {
@@ -149,5 +175,158 @@ object AbyssModpackHelper {
         val uri = extractPackUri(context, spec) ?: return false
         vm.import(context = context, uri = uri)
         return true
+    }
+}
+
+/**
+ * Dynamically fetches & downloads compatible Abyss FPS + QoL Fabric mods from Modrinth v2
+ * for ANY Minecraft version selected by the user during Fabric installation.
+ */
+object AbyssFpsModsAutoInstaller {
+    private const val TAG = "AbyssFpsAutoInstaller"
+    private const val USER_AGENT = "AbyssLauncher/2.9.5 (https://github.com/Abhayni/AbyssLauncher)"
+
+    val coreModSlugs: List<Pair<String, String>> = listOf(
+        "fabric-api" to "Fabric API",
+        "sodium" to "Sodium",
+        "lithium" to "Lithium",
+        "ferrite-core" to "FerriteCore",
+        "immediatelyfast" to "ImmediatelyFast",
+        "entityculling" to "EntityCulling",
+        "modernfix" to "ModernFix",
+        "krypton" to "Krypton",
+        "badoptimizations" to "BadOptimizations",
+        "dynamic-fps" to "Dynamic FPS",
+        "modmenu" to "Mod Menu",
+        "cloth-config" to "Cloth Config",
+        "yacl" to "YetAnotherConfigLib",
+        "zoomify" to "Zoomify",
+        "wavey-capes" to "WaveyCapes"
+    )
+
+    val tunedOptionsTxt: String = """
+        enableVsync:false
+        maxFps:260
+        entityShadows:false
+        particles:2
+        mipmapLevels:0
+        biomeBlendRadius:1
+        renderClouds:"false"
+        useVbo:true
+        prioritizeChunkUpdates:1
+        pauseOnLostFocus:false
+    """.trimIndent() + "\n"
+
+    suspend fun installForVersion(
+        gameVersion: String,
+        tempModsDir: File,
+        skipFabricApi: Boolean,
+        onStatus: (String, Float) -> Unit
+    ): Pair<Int, Int> = withContext(Dispatchers.IO) {
+        tempModsDir.mkdirs()
+        val targets = if (skipFabricApi) {
+            coreModSlugs.filterNot { it.first == "fabric-api" }
+        } else {
+            coreModSlugs
+        }
+
+        var installed = 0
+        var skipped = 0
+        val total = targets.size.coerceAtLeast(1)
+
+        targets.forEachIndexed { idx, (slug, displayName) ->
+            val progress = idx.toFloat() / total.toFloat()
+            onStatus("Abyss FPS Pack ($gameVersion): $displayName (${idx + 1}/$total)", progress)
+            try {
+                val modFile = resolveLatestFabricJar(slug, gameVersion)
+                if (modFile == null) {
+                    Logger.info(TAG, "No Fabric build for $slug on MC $gameVersion — skipping")
+                    skipped++
+                    return@forEachIndexed
+                }
+                val outputFile = File(tempModsDir, modFile.filename)
+                if (!outputFile.isFile || outputFile.length() != modFile.size) {
+                    downloadFile(
+                        url = modFile.url,
+                        outputFile = outputFile,
+                        sizeCallback = {}
+                    )
+                }
+                installed++
+                Logger.info(TAG, "Installed $displayName (${modFile.filename}) for MC $gameVersion")
+            } catch (e: Exception) {
+                skipped++
+                Logger.warning(TAG, "Failed to install $displayName for MC $gameVersion: ${e.message}")
+            }
+        }
+        onStatus("Abyss FPS Pack done: $installed installed, $skipped skipped", 1f)
+        installed to skipped
+    }
+
+    fun writeFpsOptionsIfMissing(targetClientDir: File) {
+        try {
+            val optionsFile = File(targetClientDir, "options.txt")
+            if (!optionsFile.exists()) {
+                targetClientDir.mkdirs()
+                optionsFile.writeText(tunedOptionsTxt)
+            }
+        } catch (e: Exception) {
+            Logger.warning(TAG, "Could not write Abyss FPS options.txt: ${e.message}")
+        }
+    }
+
+    private data class ResolvedModFile(
+        val filename: String,
+        val url: String,
+        val sha1: String,
+        val size: Long
+    )
+
+    private fun resolveLatestFabricJar(slug: String, gameVersion: String): ResolvedModFile? {
+        val loadersParam = URLEncoder.encode("[\"fabric\"]", "UTF-8")
+        val versionsParam = URLEncoder.encode("[\"$gameVersion\"]", "UTF-8")
+        val url = "https://api.modrinth.com/v2/project/$slug/version?loaders=$loadersParam&game_versions=$versionsParam"
+
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 8000
+            readTimeout = 10000
+            setRequestProperty("User-Agent", USER_AGENT)
+        }
+        return try {
+            if (conn.responseCode != 200) return null
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            val arr = JSONArray(body)
+            if (arr.length() == 0) return null
+
+            // Prefer latest stable release build, fallback to first compatible build
+            var chosen = arr.getJSONObject(0)
+            for (i in 0 until arr.length()) {
+                val candidate = arr.getJSONObject(i)
+                if (candidate.optString("version_type") == "release") {
+                    chosen = candidate
+                    break
+                }
+            }
+            val files = chosen.optJSONArray("files") ?: return null
+            if (files.length() == 0) return null
+
+            var fileObj = files.getJSONObject(0)
+            for (i in 0 until files.length()) {
+                val candidate = files.getJSONObject(i)
+                if (candidate.optBoolean("primary", false)) {
+                    fileObj = candidate
+                    break
+                }
+            }
+            val fileUrl = fileObj.optString("url")
+            val filename = fileObj.optString("filename")
+            val sha1 = fileObj.optJSONObject("hashes")?.optString("sha1").orEmpty()
+            val size = fileObj.optLong("size", 0L)
+            if (fileUrl.isBlank() || filename.isBlank()) null
+            else ResolvedModFile(filename, fileUrl, sha1, size)
+        } finally {
+            conn.disconnect()
+        }
     }
 }

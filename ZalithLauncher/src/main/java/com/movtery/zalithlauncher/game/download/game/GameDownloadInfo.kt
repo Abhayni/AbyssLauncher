@@ -40,4 +40,6 @@ data class GameDownloadInfo(
     val legacyFabricAPI: ModVersion? = null,
     val quilt: QuiltVersion? = null,
     val quiltAPI: ModVersion? = null,
+    /** Auto-download Abyss's 15 merged FPS & QoL mods for this Fabric MC version */
+    val installAbyssFpsMods: Boolean = false,
 )

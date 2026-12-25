@@ -46,6 +46,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -163,6 +164,167 @@ fun WardrobeSkinContent(
                                 onEdit = { viewModel.editSlot(slot.id) },
                                 onDelete = { viewModel.requestDelete(slot.id) }
                             )
+                        }
+                    }
+                }
+            }
+        }
+
+        // Abyss Capes directly inside Account Management -> Wardrobe
+        item(key = "abyss_capes_wardrobe") {
+            var capesExpanded by remember { mutableStateOf(true) }
+            val activeCape = com.movtery.zalithlauncher.setting.LauncherSettings.abyssCapePreset.state
+            var customRev by remember { mutableStateOf(0) }
+            val capePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+                if (uri != null) {
+                    com.movtery.zalithlauncher.game.abyss.AbyssCapeManager.importCustomCape(context, uri)
+                        .onSuccess { customRev++ }
+                }
+            }
+            val capeOptions = remember(customRev) {
+                buildList<com.movtery.zalithlauncher.setting.AbyssCapePreset?> {
+                    add(null) // + Add Cape slot
+                    add(com.movtery.zalithlauncher.setting.AbyssCapePreset.NONE)
+                    add(com.movtery.zalithlauncher.setting.AbyssCapePreset.ABYSS_VOID)
+                    add(com.movtery.zalithlauncher.setting.AbyssCapePreset.NEON_RIFT)
+                    add(com.movtery.zalithlauncher.setting.AbyssCapePreset.CYBER_CYAN)
+                    add(com.movtery.zalithlauncher.setting.AbyssCapePreset.CRIMSON_CORE)
+                    add(com.movtery.zalithlauncher.setting.AbyssCapePreset.EMERALD_PULSE)
+                    if (com.movtery.zalithlauncher.game.abyss.AbyssCapeManager.hasCustomCape(context)) {
+                        add(com.movtery.zalithlauncher.setting.AbyssCapePreset.CUSTOM)
+                    }
+                }
+            }
+            val capeRows = remember(capeOptions, columnCount) { capeOptions.chunked(columnCount) }
+            val installedCount = capeOptions.count {
+                it != null && it != com.movtery.zalithlauncher.setting.AbyssCapePreset.NONE
+            }
+
+            ExpandableCard(
+                title = {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(text = "Abyss Capes")
+                        LittleTextLabel(
+                            text = installedCount.toString(),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                },
+                expanded = capesExpanded,
+                onExpandedChange = { capesExpanded = it },
+                modifier = Modifier.padding(top = 12.dp)
+            ) {
+                WardrobeSlotGridRows(
+                    rows = capeRows,
+                    columnCount = columnCount
+                ) { preset ->
+                    if (preset == null) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(0.68f),
+                            shape = MaterialTheme.shapes.large,
+                            color = itemColor(),
+                            contentColor = onItemColor(),
+                            onClick = { capePicker.launch(arrayOf("image/png")) }
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(8.dp),
+                                verticalArrangement = Arrangement.Center,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Text("+", style = MaterialTheme.typography.headlineMedium)
+                                Text(
+                                    text = "Add Cape",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    } else {
+                        val isSelected = activeCape == preset
+                        val faceBitmap = remember(preset, customRev) {
+                            com.movtery.zalithlauncher.game.abyss.AbyssCapeManager.loadCapeFaceBitmap(context, preset)
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .aspectRatio(0.68f),
+                            shape = MaterialTheme.shapes.large,
+                            color = itemColor(),
+                            contentColor = onItemColor(),
+                            border = if (isSelected) {
+                                androidx.compose.foundation.BorderStroke(2.5.dp, MaterialTheme.colorScheme.primary)
+                            } else {
+                                null
+                            },
+                            onClick = {
+                                com.movtery.zalithlauncher.game.abyss.AbyssCapeManager.applyPreset(context, preset)
+                            }
+                        ) {
+                            Box(modifier = Modifier.fillMaxSize()) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 10.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.SpaceBetween,
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .fillMaxWidth()
+                                            .padding(4.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (faceBitmap != null) {
+                                            androidx.compose.foundation.Image(
+                                                bitmap = faceBitmap.asImageBitmap(),
+                                                contentDescription = preset.label,
+                                                filterQuality = androidx.compose.ui.graphics.FilterQuality.None,
+                                                contentScale = androidx.compose.ui.layout.ContentScale.Fit,
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .clip(MaterialTheme.shapes.small)
+                                            )
+                                        } else {
+                                            Text(
+                                                text = "NONE",
+                                                style = MaterialTheme.typography.labelLarge,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = preset.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                        textAlign = TextAlign.Center
+                                    )
+                                }
+                                if (isSelected) {
+                                    Surface(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(6.dp)
+                                            .size(20.dp),
+                                        shape = CircleShape,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        contentColor = MaterialTheme.colorScheme.onPrimary
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            Icon(
+                                                painter = painterResource(R.drawable.ic_check),
+                                                contentDescription = null,
+                                                modifier = Modifier.size(13.dp)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }

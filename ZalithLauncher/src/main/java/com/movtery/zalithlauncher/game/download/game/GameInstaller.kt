@@ -824,6 +824,9 @@ class GameInstaller(
                     VersionConfig.createIsolation(targetClientDir).save()
                 }
             }
+            if (info.fabric != null && info.installAbyssFpsMods) {
+                com.movtery.zalithlauncher.game.abyss.AbyssFpsModsAutoInstaller.writeFpsOptionsIfMissing(targetClientDir)
+            }
 
             //清除临时游戏目录
             task.updateProgress(-1f)

@@ -555,6 +555,30 @@ fun LauncherSettingsScreen(
                         }
                     }
 
+                    SwitchSettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Middle,
+                        unit = LauncherSettings.abyssShowCapeOnHome,
+                        title = "Show Cape on Home",
+                        summary = "Display your equipped Abyss Cape on the 3D character on the Home screen (drag to spin 360°)."
+                    )
+
+                    SwitchSettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Middle,
+                        unit = LauncherSettings.abyssCharacterAnimation,
+                        title = "Character Animation",
+                        summary = "Turn 3D character idle & tap animations ON or OFF independently."
+                    )
+
+                    SwitchSettingsCard(
+                        modifier = Modifier.fillMaxWidth(),
+                        position = CardPosition.Middle,
+                        unit = LauncherSettings.abyssCapeAnimation,
+                        title = "Cape Animation",
+                        summary = "Turn flowing 3D cape wind-sway animation ON or OFF separately from character animation."
+                    )
+
                     SettingsCard(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Bottom

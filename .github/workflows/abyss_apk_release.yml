@@ -44,15 +44,16 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v2.9.4-abyss
-          name: "Abyss Launcher v2.9.4-abyss (Capes + 15-Mod FPS Pack · arm64-v8a)"
+          tag_name: v2.9.5-abyss
+          name: "Abyss Launcher v2.9.5-abyss (Wardrobe Capes + Auto Fabric FPS Mods)"
           body: |
-            ## Abyss Launcher v2.9.4-abyss (arm64-v8a)
+            ## Abyss Launcher v2.9.5-abyss (arm64-v8a)
             Created by **Abhay (@Abhayni)** — Powered by open-source ZalithLauncher 2 engine (GPL-3.0).
 
-            ### New in v2.9.4
-            - **Abyss Capes Studio**: 5 custom 64×32 Minecraft UV capes (\`Abyss Void\`, \`Neon Rift\`, \`Cyber Cyan\`, \`Crimson Core\`, \`Emerald Pulse\`) with Elytra mapping, live pixel-art preview, and custom PNG cape import!
-            - **Abyss Core Mod Pack (15 Merged Mods)**: 1-tap installer directly on Home & Settings for **MC 1.21.4 & 1.21.1** — merges \`Fabric API\`, \`Sodium\`, \`Lithium\`, \`FerriteCore\`, \`ImmediatelyFast\`, \`EntityCulling\`, \`ModernFix\`, \`Krypton\`, \`BadOptimizations\`, \`Dynamic FPS\`, \`Mod Menu\`, \`Cloth Config\`, \`YACL\`, \`Zoomify\`, and \`WaveyCapes\` + tuned \`options.txt\`!
-            - **Abyss Void Theme** + **Abyss Background Studio** + **MAX-FPS defaults** (MobileGlues, 128MB GLSL cache, 75% scale, 120Hz+ unlocked, smart RAM up to 4096MB)
+            ### New in v2.9.5
+            - **Abyss Capes directly inside `Account Management → Wardrobe`**: Right below `Skin Library`! Includes **+ Add Cape**, `None`, and 5 custom 64×32 Minecraft UV capes (`Abyss Void`, `Neon Rift`, `Cyber Cyan`, `Crimson`, `Emerald`).
+            - **Live 3D Cape on Home Screen & Wardrobe**: Your equipped Abyss Cape now renders directly on your **3D Home character** AND **3D Wardrobe character** (drag to spin 360°!).
+            - **Separate `Character Animation` & `Cape Animation` Settings**: Independently toggle 3D character idle/tap animation **ON/OFF** and flowing wind-sway cape animation **ON/OFF** inside **Settings → Launcher → Abyss Capes Studio**!
+            - **Auto "Do you want FPS Mods?" on ANY Fabric Version Download**: Whenever you choose Fabric for *any* Minecraft version (`1.16.5 → 1.21.5+` & snapshots), toggle **"Do you want FPS Mods?"** ON and Abyss Launcher automatically fetches & installs all compatible mods from Modrinth (`Fabric API`, `Sodium`, `Lithium`, `FerriteCore`, `ImmediatelyFast`, `EntityCulling`, `ModernFix`, `Krypton`, `BadOptimizations`, `Dynamic FPS`, `Mod Menu`, `Cloth Config`, `YACL`, `Zoomify`, `WaveyCapes`) into that exact version's `mods/` folder + writes tuned `options.txt`!
           files: ZalithLauncher/build/outputs/apk/debug/*.apk
           make_latest: "true"
