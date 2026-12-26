@@ -80,7 +80,7 @@ data class SocialNotification(
 )
 
 class AbyssSocialClient(
-    @Volatile var baseUrl: String = "http://10.0.2.2:8787"
+    @Volatile var baseUrl: String = AbyssLocalCosmeticsStore.DEFAULT_PORTAL_URL
 ) {
     private val http = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)

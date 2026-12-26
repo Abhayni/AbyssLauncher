@@ -793,7 +793,7 @@ fun ModsManagerScreen(
                                                 abyssCoreProgress = p
                                             }
                                         )
-                                        abyssCoreStatus = "Installing Abyss Wardrobe v1.2.1..."
+                                        abyssCoreStatus = "Installing Abyss Wardrobe v1.7.0 (72 FREE 3D Cosmetics + Essentials)..."
                                         abyssCoreProgress = 0.96f
                                         val wardrobeOk = withContext(Dispatchers.IO) {
                                             val ok = com.movtery.zalithlauncher.game.abyss.AbyssWardrobeSync.ensureModJarInstalled(

@@ -44,14 +44,23 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.4.0-abyss
-          name: "Abyss Launcher v3.4.0-abyss (Built-In Friends, Real-Time Chat & Cosmetics Shop)"
+          tag_name: v3.5.0-abyss
+          name: "Abyss Launcher v3.5.0-abyss (72 FREE 3D Cosmetics + Bundled Abyss Wardrobe v1.7.0 + Essentials)"
           body: |
-            ## Abyss Launcher v3.4.0-abyss (arm64-v8a)
-            Created by **Abhay (@Abhayni)** — Powered by ZalithLauncher 2 engine (GPL-3.0).
+            ## Abyss Launcher v3.5.0-abyss (arm64-v8a)
+            Created by **Abhay (@Abhayni)** — Powered by ZalithLauncher 2 engine (GPL-3.0). **100% FREE forever!**
 
-            ### New in v3.4.0 — Everything Directly Inside Your Launcher!
-            - **Built-In `Friends` & `Cosmetics` Buttons in Home Header**: No separate app needed! Open **Friends** or **Cosmetics** right from the main launcher screen!
-            - **Cross-Platform Sync with PC (`AbyssLauncher-PC v1.4.0`)**: One Abyss account (`ABY-XXXX-XXXX`), live WebSocket friends & friend requests, real-time private chat with emojis & read receipts, **ABYSS COINS**, cosmetic shop, equipping, favorites, gifting, and privacy toggles via [`AbyssBackend`](https://github.com/Abhayni/AbyssBackend)!
+            ### New in v3.5.0
+            - **72 FREE 3D Cosmetics Right Inside the Phone Launcher** (works offline — no login required for cosmetics!):
+              - **17 Flapping 3D Wings** (Sakura Blossom, Toxic Venom, Blood Moon Bat, Mechanical Chrono, Aurora Butterfly, Inferno Dragon, Phoenix Flare & more)
+              - **12 Capes** (Blood Moon, Galaxy Rift, Glacier Frost, Sakura Bloom, Toxic Neon, Royal Gold & more)
+              - **Back 3D Models:** Crimson Abyss War Scythe, Inferno Thruster Jetpack, Dragon Backpack, Twin Katanas
+              - **Head & Face 3D Models:** Archmage Wizard Hat, Sakura Neko Ears, Crimson Oni Mask, Void Kitsune Mask, Neon Cyber Visor, Halos, Crowns & Horns
+              - **10 Pets** (Phoenix, Dragon, Wolf, Wisp, Spirit, Bee, Cyber Drone Bot, Baby Slime, Shadow Bat, Ember Spirit Fox)
+              - **Auras, Trails, Particles, Name Tags & Emotes**
+            - **Bundled `AbyssWardrobeMod v1.7.0`** offline for MC `1.21.11`, `1.21.4` & `1.21.1` (auto-downloads for all 14 Fabric versions `1.20.4–1.21.11` from **Mods → Abyss Core**!)
+            - **Auto-Sync Equipped Cosmetics → In-Game** (`<gameDir>/abyss_cosmetics/cosmetics.json` & `abyss_wardrobe/config.json`)
+            - **New `Essentials v1.7` Tab** listing all in-game keybinds (`[K]`, `[P]`, `[N]`, `[I]`, `[H]`, `[B]`, `[C]`)
+            - **Updated Default Portal URL** (`https://abyss-launcher.cloud.run`) + preserved Friends, Chat, Requests & Privacy!
           files: ZalithLauncher/build/outputs/apk/debug/*.apk
           make_latest: "true"

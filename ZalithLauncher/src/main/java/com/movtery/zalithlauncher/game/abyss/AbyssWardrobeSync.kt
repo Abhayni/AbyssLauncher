@@ -21,11 +21,12 @@ import java.net.URL
  */
 object AbyssWardrobeSync {
     private const val TAG = "AbyssWardrobeSync"
-    private const val MOD_RELEASE_BASE = "https://github.com/Abhayni/AbyssWardrobeMod/releases/download/v1.2.1"
+    const val MOD_VERSION = "1.7.0"
+    private const val MOD_RELEASE_BASE = "https://github.com/Abhayni/AbyssWardrobeMod/releases/download/v1.7.0"
 
     /**
-     * Syncs active Skin & Abyss Cape PNGs + config.json into <gameDir>/abyss_wardrobe/
-     * without downloading or installing any mod JARs during launch.
+     * Syncs active Skin & Abyss Cape PNGs + config.json + equipped 3D cosmetics manifest
+     * into <gameDir>/abyss_wardrobe/ and <gameDir>/abyss_cosmetics/ on launch.
      */
     fun syncTexturesOnly(
         context: Context,
@@ -47,7 +48,11 @@ object AbyssWardrobeSync {
                 skinFile.exists()
             }
 
-            // 2. Export active cape PNG (Account cape takes priority, else Abyss Capes Studio preset)
+            // 2. Load local equipped 3D cosmetics from phone launcher
+            val equipped = AbyssLocalCosmeticsStore.loadEquipped(context)
+            val eqCapeId = equipped["cape"]?.removePrefix("cape_").orEmpty()
+
+            // 3. Export active cape PNG (Account cape takes priority, else Abyss Capes Studio preset)
             val showCape = LauncherSettings.abyssShowCapeOnHome.getValue()
             val capeBytes = if (showCape) {
                 val accCape = account?.let { runCatching { AccountCapeStore.currentCape(it)?.bytes }.getOrNull() }
@@ -62,7 +67,7 @@ object AbyssWardrobeSync {
                 false
             }
 
-            // 3. Write / update config.json respecting autoSyncLauncher
+            // 4. Write / update abyss_wardrobe/config.json respecting autoSyncLauncher
             val configFile = File(wardrobeDir, "config.json")
             val existing = if (configFile.exists()) {
                 runCatching { JSONObject(configFile.readText()) }.getOrNull()
@@ -73,9 +78,18 @@ object AbyssWardrobeSync {
             cfg.put("autoSyncLauncher", autoSync)
             if (autoSync || existing == null) {
                 cfg.put("skinEnabled", hasSkin)
-                cfg.put("capeEnabled", showCape && hasCape)
+                cfg.put("capeEnabled", showCape && (hasCape || eqCapeId.isNotEmpty()))
                 cfg.put("selectedSkin", if (hasSkin) "launcher" else "default")
-                cfg.put("selectedCape", if (showCape && hasCape) "launcher" else "none")
+                cfg.put("selectedCape", when {
+                    eqCapeId.isNotEmpty() -> eqCapeId
+                    showCape && hasCape -> "launcher"
+                    else -> "none"
+                })
+                cfg.put("wingsEnabled", true)
+                cfg.put("headCosmeticsEnabled", true)
+                cfg.put("petEnabled", true)
+                cfg.put("backEnabled", true)
+                cfg.put("particlesEnabled", true)
                 val modelName = skin?.model?.name?.lowercase()
                 cfg.put("skinModel", when (modelName) {
                     "slim", "alex" -> "slim"
@@ -84,26 +98,42 @@ object AbyssWardrobeSync {
                 })
             }
             configFile.writeText(cfg.toString(2))
+
+            // 5. Export equipped 3D cosmetics into <gameDir>/abyss_cosmetics/ so AbyssWardrobeMod v1.7.0 renders them live!
+            val cosDir = File(gameDir, "abyss_cosmetics").apply { mkdirs() }
+            val eqJson = JSONObject()
+            equipped.forEach { (k, v) -> if (v.isNotBlank()) eqJson.put(k, v) }
+            val manifest = JSONObject().apply {
+                put("username", account?.username ?: "AbyssPlayer")
+                put("version", MOD_VERSION)
+                put("portalUrl", AbyssLocalCosmeticsStore.getPortalUrl(context))
+                put("equipped", eqJson)
+            }
+            File(cosDir, "cosmetics.json").writeText(eqJson.toString(2))
+            File(cosDir, "cosmetics_manifest.json").writeText(manifest.toString(2))
         }.onFailure {
-            Logger.error(TAG, "Failed to sync Abyss Wardrobe textures", it)
+            Logger.error(TAG, "Failed to sync Abyss Wardrobe textures & cosmetics", it)
         }
     }
 
     /**
-     * Installs Abyss Wardrobe v1.2.1 JAR into <modsDir> (called explicitly by the Abyss Core button).
-     * Prefers offline bundled JARs (1.21.11, 1.21.4, 1.21.1) before downloading from GitHub Releases.
+     * Installs Abyss Wardrobe v1.7.0 JAR into <modsDir> (called explicitly by the Abyss Core button).
+     * Prefers offline bundled JARs (1.21.11, 1.21.4, 1.21.1) before downloading from GitHub Releases (14 MC versions).
      */
     fun ensureModJarInstalled(context: Context?, modsDir: File, mcVersion: String): Boolean {
         modsDir.mkdirs()
-        val existing = modsDir.listFiles()?.any {
-            it.isFile && it.name.startsWith("abyss-wardrobe-$mcVersion") && it.name.endsWith(".jar")
-        } == true
-        if (existing) return true
-
-        val jarName = "abyss-wardrobe-$mcVersion-1.2.1.jar"
+        val jarName = "abyss-wardrobe-$mcVersion-$MOD_VERSION.jar"
         val destFile = File(modsDir, jarName)
+        if (destFile.isFile && destFile.length() > 1024) return true
 
-        // 1. Offline bundled v1.2.1 JAR first (instant for 1.21.11, 1.21.4, 1.21.1)
+        // Clean older Abyss Wardrobe JARs for this same MC version so Fabric doesn't see duplicate mod IDs
+        modsDir.listFiles()?.forEach { f ->
+            if (f.isFile && f.name.startsWith("abyss-wardrobe-$mcVersion-") && f.name.endsWith(".jar") && f.name != jarName) {
+                runCatching { f.delete() }
+            }
+        }
+
+        // 1. Offline bundled v1.7.0 JAR first (instant for 1.21.11, 1.21.4, 1.21.1)
         val copied = if (context != null) {
             runCatching {
                 context.assets.open("abyss_mods/$jarName").use { input ->
@@ -117,14 +147,14 @@ object AbyssWardrobeSync {
             return true
         }
 
-        // 2. Fallback: download verified v1.2.1 JAR from Abhayni/AbyssWardrobeMod (1.20.4 - 1.21.11)
+        // 2. Fallback: download verified v1.7.0 JAR from Abhayni/AbyssWardrobeMod (1.20.4 - 1.21.11)
         return runCatching {
             val url = URL("$MOD_RELEASE_BASE/$jarName")
             var conn = url.openConnection() as HttpURLConnection
             conn.instanceFollowRedirects = true
             conn.connectTimeout = 8000
             conn.readTimeout = 15000
-            conn.setRequestProperty("User-Agent", "AbyssLauncher/3.2.0")
+            conn.setRequestProperty("User-Agent", "AbyssLauncher/3.5.0")
             if (conn.responseCode in 300..399) {
                 val loc = conn.getHeaderField("Location")
                 if (loc != null) {
