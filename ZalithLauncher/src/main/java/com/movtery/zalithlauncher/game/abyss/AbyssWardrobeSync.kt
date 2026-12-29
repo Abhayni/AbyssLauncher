@@ -154,7 +154,7 @@ object AbyssWardrobeSync {
             conn.instanceFollowRedirects = true
             conn.connectTimeout = 8000
             conn.readTimeout = 15000
-            conn.setRequestProperty("User-Agent", "AbyssLauncher/3.5.0")
+            conn.setRequestProperty("User-Agent", "AbyssLauncher/3.6.0")
             if (conn.responseCode in 300..399) {
                 val loc = conn.getHeaderField("Location")
                 if (loc != null) {

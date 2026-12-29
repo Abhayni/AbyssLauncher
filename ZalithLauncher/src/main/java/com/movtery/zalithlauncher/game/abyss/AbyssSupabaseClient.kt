@@ -25,8 +25,8 @@ import java.net.URLEncoder
 import java.util.concurrent.TimeUnit
 
 class AbyssSupabaseClient(
-    @Volatile var supabaseUrl: String = "",
-    @Volatile var publishableKey: String = ""
+    @Volatile var supabaseUrl: String = AbyssLocalCosmeticsStore.DEFAULT_SUPABASE_URL,
+    @Volatile var publishableKey: String = AbyssLocalCosmeticsStore.DEFAULT_SUPABASE_PUBLISHABLE_KEY
 ) {
     private val http = OkHttpClient.Builder()
         .connectTimeout(12, TimeUnit.SECONDS)

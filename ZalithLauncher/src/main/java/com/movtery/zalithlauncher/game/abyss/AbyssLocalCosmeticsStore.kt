@@ -15,8 +15,24 @@ object AbyssLocalCosmeticsStore {
     private const val KEY_EQUIPPED = "equipped_json"
     private const val KEY_FAVS = "favorites_json"
     private const val KEY_REMOTE_URL = "portal_url"
+    private const val KEY_SESSION_TOKEN = "session_token"
+    private const val KEY_SESSION_UID = "session_uid"
+    private const val KEY_SESSION_USERNAME = "session_username"
+    private const val KEY_SESSION_ABYSS_ID = "session_abyss_id"
+    private const val KEY_SESSION_EMAIL = "session_email"
 
-    const val DEFAULT_PORTAL_URL = "https://abyss-launcher.cloud.run"
+    const val LEGACY_PORTAL_URL = "https://abyss-launcher.cloud.run"
+    const val DEFAULT_SUPABASE_URL = "https://pxevwfkhrlesfsllsoqm.supabase.co"
+    const val DEFAULT_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_FD16I_-Chtq84rw60nj4lA_KmvRSwex"
+    const val DEFAULT_PORTAL_URL = "https://pxevwfkhrlesfsllsoqm.supabase.co/functions/v1/abyss-api"
+
+    data class SavedSession(
+        val token: String,
+        val userId: String,
+        val username: String,
+        val abyssId: String,
+        val email: String
+    )
 
     val CATALOG: List<SocialCosmetic> = listOf(
         // CAPES (12)
@@ -160,12 +176,68 @@ object AbyssLocalCosmeticsStore {
     }
 
     fun getPortalUrl(context: Context): String {
-        val saved = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY_REMOTE_URL, null)
-        return if (!saved.isNullOrBlank()) saved else DEFAULT_PORTAL_URL
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val saved = prefs.getString(KEY_REMOTE_URL, null)?.trim()?.trimEnd('/')
+        if (saved.isNullOrBlank() || saved.startsWith(LEGACY_PORTAL_URL, ignoreCase = true)) {
+            if (!saved.isNullOrBlank()) {
+                prefs.edit().putString(KEY_REMOTE_URL, DEFAULT_PORTAL_URL).apply()
+            }
+            return DEFAULT_PORTAL_URL
+        }
+        return saved
     }
 
     fun setPortalUrl(context: Context, url: String) {
+        val clean = url.trim().trimEnd('/').ifEmpty { DEFAULT_PORTAL_URL }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit().putString(KEY_REMOTE_URL, url.trim()).apply()
+            .edit().putString(KEY_REMOTE_URL, clean).apply()
+    }
+
+    fun saveSession(
+        context: Context,
+        token: String,
+        userId: String = "",
+        username: String = "",
+        abyssId: String = "",
+        email: String = ""
+    ) {
+        val clean = token.trim()
+        if (clean.isEmpty()) return
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(KEY_SESSION_TOKEN, clean)
+            .putString(KEY_SESSION_UID, userId.trim())
+            .putString(KEY_SESSION_USERNAME, username.trim())
+            .putString(KEY_SESSION_ABYSS_ID, abyssId.trim())
+            .putString(KEY_SESSION_EMAIL, email.trim())
+            .apply()
+    }
+
+    fun loadSessionToken(context: Context): String? {
+        val tok = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_SESSION_TOKEN, null)?.trim()
+        return if (tok.isNullOrBlank()) null else tok
+    }
+
+    fun loadSession(context: Context): SavedSession? {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val tok = prefs.getString(KEY_SESSION_TOKEN, null)?.trim().orEmpty()
+        if (tok.isEmpty()) return null
+        return SavedSession(
+            token = tok,
+            userId = prefs.getString(KEY_SESSION_UID, "").orEmpty(),
+            username = prefs.getString(KEY_SESSION_USERNAME, "").orEmpty(),
+            abyssId = prefs.getString(KEY_SESSION_ABYSS_ID, "").orEmpty(),
+            email = prefs.getString(KEY_SESSION_EMAIL, "").orEmpty()
+        )
+    }
+
+    fun clearSession(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .remove(KEY_SESSION_TOKEN)
+            .remove(KEY_SESSION_UID)
+            .remove(KEY_SESSION_USERNAME)
+            .remove(KEY_SESSION_ABYSS_ID)
+            .remove(KEY_SESSION_EMAIL)
+            .apply()
     }
 }

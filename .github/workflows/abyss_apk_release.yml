@@ -44,23 +44,22 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.5.0-abyss
-          name: "Abyss Launcher v3.5.0-abyss (72 FREE 3D Cosmetics + Bundled Abyss Wardrobe v1.7.0 + Essentials)"
+          tag_name: v3.6.0-abyss
+          name: "Abyss Launcher v3.6.0-abyss (Live Supabase Backend API + Upgraded Login UI + Session Handoff)"
           body: |
-            ## Abyss Launcher v3.5.0-abyss (arm64-v8a)
+            ## Abyss Launcher v3.6.0-abyss (arm64-v8a)
             Created by **Abhay (@Abhayni)** — Powered by ZalithLauncher 2 engine (GPL-3.0). **100% FREE forever!**
 
-            ### New in v3.5.0
-            - **72 FREE 3D Cosmetics Right Inside the Phone Launcher** (works offline — no login required for cosmetics!):
-              - **17 Flapping 3D Wings** (Sakura Blossom, Toxic Venom, Blood Moon Bat, Mechanical Chrono, Aurora Butterfly, Inferno Dragon, Phoenix Flare & more)
-              - **12 Capes** (Blood Moon, Galaxy Rift, Glacier Frost, Sakura Bloom, Toxic Neon, Royal Gold & more)
-              - **Back 3D Models:** Crimson Abyss War Scythe, Inferno Thruster Jetpack, Dragon Backpack, Twin Katanas
-              - **Head & Face 3D Models:** Archmage Wizard Hat, Sakura Neko Ears, Crimson Oni Mask, Void Kitsune Mask, Neon Cyber Visor, Halos, Crowns & Horns
-              - **10 Pets** (Phoenix, Dragon, Wolf, Wisp, Spirit, Bee, Cyber Drone Bot, Baby Slime, Shadow Bat, Ember Spirit Fox)
-              - **Auras, Trails, Particles, Name Tags & Emotes**
-            - **Bundled `AbyssWardrobeMod v1.7.0`** offline for MC `1.21.11`, `1.21.4` & `1.21.1` (auto-downloads for all 14 Fabric versions `1.20.4–1.21.11` from **Mods → Abyss Core**!)
-            - **Auto-Sync Equipped Cosmetics → In-Game** (`<gameDir>/abyss_cosmetics/cosmetics.json` & `abyss_wardrobe/config.json`)
-            - **New `Essentials v1.7` Tab** listing all in-game keybinds (`[K]`, `[P]`, `[N]`, `[I]`, `[H]`, `[B]`, `[C]`)
-            - **Updated Default Portal URL** (`https://abyss-launcher.cloud.run`) + preserved Friends, Chat, Requests & Privacy!
+            ### New in v3.6.0
+            - **Live Supabase Backend API (`abyss-api`):** Replaced legacy `https://abyss-launcher.cloud.run` default URL and `/api/v1/*` routes with live Supabase GoTrue Auth + `https://pxevwfkhrlesfsllsoqm.supabase.co/functions/v1/abyss-api` endpoints (`/api/launcher/bootstrap`, `/api/friends/*`, `/api/messages/*`, `/api/presence`, `/api/notifications/read`, Phoenix Realtime WebSocket).
+            - **Automatic Legacy URL Migration:** Existing saved `abyss-launcher.cloud.run` preferences automatically upgrade to Supabase `abyss-api`.
+            - **Upgraded Mobile Login Interface:**
+              - 3 clean modes: **Sign In** (Email + Password), **Create Account** (Username + Email + Password), and **Token Login**
+              - Live **Backend Health Pill** (`Online v0.4.x` / `Checking` / `Offline`)
+              - **Show / Hide Password** toggle, loading indicator, scrollable layout (keyboard-safe), and crisp error/success banners
+              - Collapsible **Server URL** override with **Reset to Supabase** button
+              - Password-free persistent session restore across app restarts
+            - **Automatic In-Game Session Handoff (`AbyssSessionHandoff`):** Launching Minecraft writes owner-only `abyss_essentials/session.json` so Abyss Essentials signs you in automatically (passwords are NEVER saved).
+            - **Preserved Features:** All 72 FREE offline 3D cosmetics, Essentials v1.7 guide, bundled `AbyssWardrobeMod v1.7.0`, Friends, Chat & Privacy.
           files: ZalithLauncher/build/outputs/apk/debug/*.apk
           make_latest: "true"

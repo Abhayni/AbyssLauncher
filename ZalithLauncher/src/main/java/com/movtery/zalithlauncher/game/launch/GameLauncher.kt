@@ -292,6 +292,12 @@ class GameLauncher(
             gameDir = gameDirPath,
             account = usingAccount
         )
+        // Hand off live Abyss portal session token (NEVER password) to Abyss Essentials mod (<gameDir>/abyss_essentials/session.json)
+        com.movtery.zalithlauncher.game.abyss.AbyssSessionHandoff.writeSession(
+            context = activity,
+            gameDir = gameDirPath,
+            token = com.movtery.zalithlauncher.game.abyss.AbyssLocalCosmeticsStore.loadSessionToken(activity)
+        )
 
         version.getVersionInfo()?.let { versionInfo ->
             if (

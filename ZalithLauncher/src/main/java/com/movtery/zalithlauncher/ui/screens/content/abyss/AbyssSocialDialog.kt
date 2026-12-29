@@ -26,8 +26,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -55,6 +58,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.movtery.zalithlauncher.game.abyss.AbyssLocalCosmeticsStore
 import com.movtery.zalithlauncher.game.abyss.AbyssSocialClient
 import com.movtery.zalithlauncher.game.abyss.AbyssWardrobeSync
+import com.movtery.zalithlauncher.game.abyss.BackendHealth
 import com.movtery.zalithlauncher.game.abyss.SocialCosmetic
 import com.movtery.zalithlauncher.game.abyss.SocialMessage
 import com.movtery.zalithlauncher.game.abyss.SocialNotification
@@ -98,10 +102,17 @@ fun AbyssSocialDialog(
     var user by remember { mutableStateOf<SocialUser?>(null) }
     var wsLive by remember { mutableStateOf(false) }
     var backendUrl by remember { mutableStateOf(AbyssLocalCosmeticsStore.getPortalUrl(context)) }
-    var username by remember { mutableStateOf("") }
+    var authMode by remember { mutableStateOf("signin") } // signin | register | token
+    var email by remember { mutableStateOf(AbyssLocalCosmeticsStore.loadSession(context)?.email.orEmpty()) }
+    var username by remember { mutableStateOf(AbyssLocalCosmeticsStore.loadSession(context)?.username.orEmpty()) }
     var password by remember { mutableStateOf("") }
-    var isRegister by remember { mutableStateOf(false) }
+    var showPassword by remember { mutableStateOf(false) }
+    var bearerTokenInput by remember { mutableStateOf("") }
+    var showServerField by remember { mutableStateOf(false) }
+    var authBusy by remember { mutableStateOf(false) }
+    var backendHealth by remember { mutableStateOf<BackendHealth?>(null) }
     var status by remember { mutableStateOf<String?>(null) }
+    var statusIsError by remember { mutableStateOf(false) }
 
     // Always populated with 72 FREE cosmetics — merged with remote catalog when online!
     var remoteCatalog by remember { mutableStateOf<List<SocialCosmetic>>(emptyList()) }
@@ -145,16 +156,41 @@ fun AbyssSocialDialog(
         }
     }
 
+    suspend fun refreshHealth() {
+        client.baseUrl = backendUrl.trim().ifEmpty { AbyssLocalCosmeticsStore.DEFAULT_PORTAL_URL }
+        backendHealth = client.checkHealth()
+    }
+
     suspend fun refresh() {
         client.baseUrl = backendUrl.trim().ifEmpty { AbyssLocalCosmeticsStore.DEFAULT_PORTAL_URL }
         runCatching { remoteCatalog = client.catalog() }
-        if (client.token == null) return
-        runCatching {
-            user = client.me()
-            friends = client.friends()
-            incoming = client.requests().first
-            notifs = client.notifications()
-        }
+        if (client.token.isNullOrBlank()) return
+        runCatching { client.bootstrap() }
+            .onSuccess { b ->
+                user = b.user
+                friends = b.friends
+                incoming = b.incoming
+                notifs = b.notifications
+                client.token?.let { tok ->
+                    AbyssLocalCosmeticsStore.saveSession(
+                        context = context,
+                        token = tok,
+                        userId = b.user.id,
+                        username = b.user.username,
+                        abyssId = b.user.abyssId,
+                        email = email
+                    )
+                }
+            }
+            .onFailure { ex ->
+                if (ex.message?.contains("expired", ignoreCase = true) == true || ex.message?.contains("401") == true) {
+                    client.token = null
+                    user = null
+                    AbyssLocalCosmeticsStore.clearSession(context)
+                    status = "Session expired — please sign in again."
+                    statusIsError = true
+                }
+            }
     }
 
     fun attachWs() {
@@ -176,7 +212,16 @@ fun AbyssSocialDialog(
         )
     }
 
-    LaunchedEffect(Unit) { refresh() }
+    LaunchedEffect(Unit) {
+        if (client.token.isNullOrBlank()) {
+            AbyssLocalCosmeticsStore.loadSessionToken(context)?.let { savedTok ->
+                client.token = savedTok
+            }
+        }
+        refreshHealth()
+        refresh()
+        if (user != null) attachWs()
+    }
     DisposableEffect(Unit) { onDispose { client.disconnectWs() } }
 
     Dialog(
@@ -247,11 +292,13 @@ fun AbyssSocialDialog(
             }
 
             status?.let {
+                val fg = if (statusIsError) Color(0xFFFF9A8B) else ElectricCyan
+                val bg = if (statusIsError) Color(0x33EF4444) else Color(0x2200E5FF)
                 Text(
                     it,
-                    color = ElectricCyan,
+                    color = fg,
                     fontSize = 11.sp,
-                    modifier = Modifier.fillMaxWidth().background(Color(0x2200E5FF)).padding(horizontal = 14.dp, vertical = 5.dp)
+                    modifier = Modifier.fillMaxWidth().background(bg).padding(horizontal = 14.dp, vertical = 5.dp)
                 )
             }
 
@@ -464,37 +511,262 @@ fun AbyssSocialDialog(
                     else -> {
                         val me = user
                         if (me == null) {
+                            val h = backendHealth
+                            val isSupa = client.isSupabaseBackend(backendUrl)
                             Column(
-                                modifier = Modifier.fillMaxSize().padding(14.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .verticalScroll(rememberScrollState())
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                Text(if (isRegister) "Create Abyss Account" else "Sign In for Online Friends & Chat", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-                                Text("Cosmetics already work 100% offline above! Sign in to sync Friends, Chat & Cross-Device Profile with PC.", color = Muted, fontSize = 11.sp)
-                                OutlinedTextField(value = backendUrl, onValueChange = { backendUrl = it }, label = { Text("Abyss Portal / Backend URL") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                OutlinedTextField(value = username, onValueChange = { username = it }, label = { Text("Username or ABY-XXXX-XXXX") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
-                                OutlinedTextField(value = password, onValueChange = { password = it }, label = { Text("Password") }, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth(), singleLine = true)
+                                // Live Supabase Backend Status Card
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .background(SurfaceGlass)
+                                        .border(1.dp, if (h?.ok == true) EmeraldOk.copy(alpha = 0.45f) else MagmaOrange.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            when {
+                                                h == null -> "● Checking Abyss API..."
+                                                h.ok -> "● ${if (isSupa) "Supabase API" else "Portal"} Online${if (h.version.isNotBlank()) " v${h.version}" else ""}"
+                                                else -> "● ${h.message.ifBlank { "Offline" }}"
+                                            },
+                                            color = when {
+                                                h == null -> CoinGold
+                                                h.ok -> EmeraldOk
+                                                else -> Color(0xFFFF8D7D)
+                                            },
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        Text(
+                                            backendUrl.trim().removePrefix("https://").removePrefix("http://").take(46),
+                                            color = Muted,
+                                            fontSize = 9.sp,
+                                            maxLines = 1
+                                        )
+                                    }
+                                    TextButton(onClick = { scope.launch { refreshHealth() } }) {
+                                        Text("Recheck", color = ElectricCyan, fontSize = 10.sp)
+                                    }
+                                }
+
+                                // Title
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        when (authMode) {
+                                            "register" -> "Create Abyss Account"
+                                            "token" -> "Session Token Sign In"
+                                            else -> "Sign In to Abyss"
+                                        },
+                                        color = Color.White,
+                                        fontWeight = FontWeight.Black,
+                                        fontSize = 17.sp
+                                    )
+                                    Text(
+                                        "Sync Friends, Chat & P2P World Invites across Android & PC. Session auto-syncs into Minecraft on Launch!",
+                                        color = Muted,
+                                        fontSize = 11.sp
+                                    )
+                                }
+
+                                // 3-mode auth segmented bar: Sign In | Create Account | Token
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(Color(0xFF140B0E))
+                                        .padding(4.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    listOf(
+                                        "signin" to "Sign In",
+                                        "register" to "Create Account",
+                                        "token" to "Token"
+                                    ).forEach { (mid, mlabel) ->
+                                        val active = authMode == mid
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(if (active) MagmaOrange else Color.Transparent)
+                                                .clickable(enabled = !authBusy) {
+                                                    authMode = mid
+                                                    status = null
+                                                    statusIsError = false
+                                                }
+                                                .padding(vertical = 8.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                mlabel,
+                                                color = if (active) Color.White else Muted,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                    }
+                                }
+
+                                // Mode-specific fields
+                                if (authMode == "token") {
+                                    OutlinedTextField(
+                                        value = bearerTokenInput,
+                                        onValueChange = { bearerTokenInput = it },
+                                        label = { Text("Supabase Access Token (Bearer)") },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        minLines = 2,
+                                        maxLines = 4,
+                                        enabled = !authBusy
+                                    )
+                                } else {
+                                    if (authMode == "register") {
+                                        OutlinedTextField(
+                                            value = username,
+                                            onValueChange = { username = it },
+                                            label = { Text("Username (3–24 chars, A–Z / 0–9 / _)") },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            singleLine = true,
+                                            enabled = !authBusy
+                                        )
+                                    }
+                                    OutlinedTextField(
+                                        value = email,
+                                        onValueChange = { email = it },
+                                        label = { Text(if (isSupa) "Email Address" else "Username, Email or ABY-ID") },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        singleLine = true,
+                                        enabled = !authBusy
+                                    )
+                                    OutlinedTextField(
+                                        value = password,
+                                        onValueChange = { password = it },
+                                        label = { Text(if (authMode == "register") "Password (min 6 chars)" else "Password") },
+                                        visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+                                        trailingIcon = {
+                                            TextButton(onClick = { showPassword = !showPassword }) {
+                                                Text(if (showPassword) "Hide" else "Show", color = ElectricCyan, fontSize = 10.sp)
+                                            }
+                                        },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        singleLine = true,
+                                        enabled = !authBusy
+                                    )
+                                }
+
+                                // Primary Submit Button with live loading indicator
                                 Button(
                                     onClick = {
                                         scope.launch {
-                                            val clean = backendUrl.trim().ifEmpty { AbyssLocalCosmeticsStore.DEFAULT_PORTAL_URL }
-                                            AbyssLocalCosmeticsStore.setPortalUrl(context, clean)
-                                            client.baseUrl = clean
-                                            runCatching { if (isRegister) client.register(username, password) else client.login(username, password) }
-                                                .onSuccess { u ->
-                                                    user = u
-                                                    status = "Synced as ${u.username} (${u.abyssId})"
-                                                    attachWs()
-                                                    refresh()
+                                            authBusy = true
+                                            status = null
+                                            statusIsError = false
+                                            val cleanUrl = backendUrl.trim().ifEmpty { AbyssLocalCosmeticsStore.DEFAULT_PORTAL_URL }
+                                            AbyssLocalCosmeticsStore.setPortalUrl(context, cleanUrl)
+                                            client.baseUrl = cleanUrl
+                                            val result = runCatching {
+                                                when (authMode) {
+                                                    "register" -> client.register(username, password, email)
+                                                    "token" -> client.loginWithToken(bearerTokenInput)
+                                                    else -> client.login(email, password)
                                                 }
-                                                .onFailure { status = "Error: ${it.message}" }
+                                            }
+                                            authBusy = false
+                                            result.onSuccess { u ->
+                                                user = u
+                                                password = ""
+                                                bearerTokenInput = ""
+                                                client.token?.let { tok ->
+                                                    AbyssLocalCosmeticsStore.saveSession(
+                                                        context = context,
+                                                        token = tok,
+                                                        userId = u.id,
+                                                        username = u.username,
+                                                        abyssId = u.abyssId,
+                                                        email = email
+                                                    )
+                                                }
+                                                status = "Signed in as ${u.username} (${u.abyssId}) — auto-syncs on Launch!"
+                                                statusIsError = false
+                                                attachWs()
+                                                refresh()
+                                            }.onFailure { err ->
+                                                status = err.message ?: "Authentication failed."
+                                                statusIsError = true
+                                            }
                                         }
                                     },
+                                    enabled = !authBusy,
                                     colors = ButtonDefaults.buttonColors(containerColor = MagmaOrange, contentColor = Color.White),
-                                    modifier = Modifier.fillMaxWidth()
-                                ) { Text(if (isRegister) "Register (+1000 Coins)" else "Sign In", fontWeight = FontWeight.Bold) }
-                                TextButton(onClick = { isRegister = !isRegister }, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                                    Text(if (isRegister) "Have an account? Sign In" else "New? Create Account", color = ElectricCyan)
+                                    modifier = Modifier.fillMaxWidth().height(46.dp)
+                                ) {
+                                    if (authBusy) {
+                                        CircularProgressIndicator(
+                                            color = Color.White,
+                                            strokeWidth = 2.dp,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                        Spacer(Modifier.size(8.dp))
+                                        Text("Connecting...", fontWeight = FontWeight.Bold)
+                                    } else {
+                                        Text(
+                                            when (authMode) {
+                                                "register" -> "Create Account"
+                                                "token" -> "Verify & Sign In"
+                                                else -> "Sign In"
+                                            },
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
                                 }
+
+                                // Collapsible Server / Advanced URL toggle
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    TextButton(onClick = { showServerField = !showServerField }) {
+                                        Text(
+                                            if (showServerField) "Hide Server URL" else "Server URL (Advanced)",
+                                            color = Muted,
+                                            fontSize = 11.sp
+                                        )
+                                    }
+                                    if (backendUrl.trim() != AbyssLocalCosmeticsStore.DEFAULT_PORTAL_URL) {
+                                        TextButton(onClick = {
+                                            backendUrl = AbyssLocalCosmeticsStore.DEFAULT_PORTAL_URL
+                                            AbyssLocalCosmeticsStore.setPortalUrl(context, backendUrl)
+                                            scope.launch { refreshHealth() }
+                                        }) {
+                                            Text("Reset to Supabase", color = ElectricCyan, fontSize = 11.sp)
+                                        }
+                                    }
+                                }
+
+                                if (showServerField) {
+                                    OutlinedTextField(
+                                        value = backendUrl,
+                                        onValueChange = { backendUrl = it },
+                                        label = { Text("Abyss Portal / Supabase Edge Function URL") },
+                                        modifier = Modifier.fillMaxWidth(),
+                                        singleLine = true,
+                                        enabled = !authBusy
+                                    )
+                                }
+
+                                Text(
+                                    "Security: Passwords are sent directly over HTTPS and are NEVER saved on your phone.",
+                                    color = Muted,
+                                    fontSize = 10.sp
+                                )
                             }
                         } else if (tab == "friends") {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -591,26 +863,67 @@ fun AbyssSocialDialog(
                         } else {
                             LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 item {
-                                    Text("Account: ${me.username} (${me.abyssId})", color = Color.White, fontWeight = FontWeight.Bold)
-                                    Text("Balance: ✦ ${me.coins} ABYSS COINS", color = CoinGold, fontSize = 13.sp)
+                                    Column(
+                                        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(SurfaceGlass)
+                                            .border(1.dp, EmeraldOk.copy(alpha = 0.35f), RoundedCornerShape(12.dp)).padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Text("${me.username} (${me.abyssId})", color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                                        Text(
+                                            if (client.isSupabaseBackend(backendUrl)) "● Connected to Supabase abyss-api • Auto-syncs on Launch"
+                                            else "● Connected to ${backendUrl.removePrefix("https://").take(42)}",
+                                            color = EmeraldOk, fontSize = 10.sp
+                                        )
+                                        if (me.coins > 0) {
+                                            Text("Balance: ✦ ${me.coins} ABYSS COINS", color = CoinGold, fontSize = 12.sp)
+                                        }
+                                    }
                                 }
                                 item {
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                         Text("Show Server IP When In-Game", color = Color.White, fontSize = 12.sp)
-                                        Switch(checked = me.privacy.showServer, onCheckedChange = { v -> scope.launch { client.updatePrivacy(v); refresh() } })
+                                        Switch(checked = me.privacy.showServer, onCheckedChange = { v -> scope.launch { runCatching { client.updatePrivacy(v) }; refresh() } })
                                     }
                                 }
-                                item { Text("Notifications (${notifs.size})", color = AbyssPurple, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                                item {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Appear Online to Friends", color = Color.White, fontSize = 12.sp)
+                                        Switch(checked = me.privacy.showOnline, onCheckedChange = { v -> scope.launch { runCatching { client.updatePrivacy(me.privacy.showServer, invisible = !v) }; refresh() } })
+                                    }
+                                }
+                                item {
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                        Text("Notifications (${notifs.size})", color = AbyssPurple, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                        if (notifs.any { !it.read }) {
+                                            TextButton(onClick = { scope.launch { runCatching { client.markNotificationsRead() }; refresh() } }) {
+                                                Text("Mark all read", color = ElectricCyan, fontSize = 10.sp)
+                                            }
+                                        }
+                                    }
+                                }
                                 items(notifs.take(8), key = { it.id }) { n ->
                                     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(SurfaceGlass).padding(8.dp)) {
-                                        Text(n.title, color = ElectricCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                        Text(n.title, color = if (n.read) Muted else ElectricCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                                         Text(n.body, color = Muted, fontSize = 10.sp)
                                     }
                                 }
                                 item { Spacer(Modifier.height(4.dp)) }
                                 item {
                                     OutlinedButton(
-                                        onClick = { scope.launch { client.logout(); user = null; friends = emptyList(); messages = emptyList(); status = "Signed out (local cosmetics preserved)." } },
+                                        onClick = {
+                                            scope.launch {
+                                                client.logout()
+                                                AbyssLocalCosmeticsStore.clearSession(context)
+                                                user = null
+                                                friends = emptyList()
+                                                incoming = emptyList()
+                                                messages = emptyList()
+                                                notifs = emptyList()
+                                                wsLive = false
+                                                status = "Signed out (local 72 cosmetics preserved)."
+                                                statusIsError = false
+                                            }
+                                        },
                                         modifier = Modifier.fillMaxWidth()
                                     ) { Text("Sign Out", color = Color(0xFFFB7185)) }
                                 }
