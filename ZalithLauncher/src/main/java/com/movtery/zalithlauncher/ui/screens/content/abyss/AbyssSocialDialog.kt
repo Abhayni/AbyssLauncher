@@ -30,6 +30,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -55,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import com.movtery.zalithlauncher.game.abyss.AbyssEssentialsModInstaller
 import com.movtery.zalithlauncher.game.abyss.AbyssLocalCosmeticsStore
 import com.movtery.zalithlauncher.game.abyss.AbyssSocialClient
 import com.movtery.zalithlauncher.game.abyss.AbyssWardrobeSync
@@ -64,6 +66,8 @@ import com.movtery.zalithlauncher.game.abyss.SocialMessage
 import com.movtery.zalithlauncher.game.abyss.SocialNotification
 import com.movtery.zalithlauncher.game.abyss.SocialRequest
 import com.movtery.zalithlauncher.game.abyss.SocialUser
+import com.movtery.zalithlauncher.game.version.installed.VersionsManager
+import java.io.File
 import kotlinx.coroutines.launch
 
 private val BgDark = Color(0xFF0A0608)
@@ -271,7 +275,7 @@ fun AbyssSocialDialog(
             ) {
                 listOf(
                     "cosmetics" to "Cosmetics (${mergedCatalog.size})",
-                    "essentials" to "Essentials v1.7",
+                    "essentials" to "Essentials 1.21.4",
                     "friends" to "Friends${if (incoming.isNotEmpty()) " (${incoming.size})" else ""}",
                     "chat" to "Chat${friends.sumOf { it.unreadCount }.let { if (it > 0) " ($it)" else "" }}",
                     "account" to if (user != null) "Account" else "Sign In"
@@ -462,28 +466,103 @@ fun AbyssSocialDialog(
                         }
                     }
 
-                    // ---------- 2. ESSENTIALS v1.7 IN-GAME SUITE GUIDE ----------
+                    // ---------- 2. ESSENTIALS MOD DOWNLOAD & IN-GAME SUITE GUIDE ----------
                     "essentials" -> {
+                        val currentVer = remember { VersionsManager.currentVersion.value?.takeIf { it.isValid() } }
+                        val targetModsDir = remember(currentVer) { currentVer?.let { File(it.getGameDir(), "mods") } }
+                        var modInstalling by remember { mutableStateOf(false) }
+                        var modProgress by remember { mutableStateOf(0f) }
+                        var modStatus by remember { mutableStateOf<String?>(null) }
+                        var modInstalled by remember { mutableStateOf(AbyssEssentialsModInstaller.isInstalled(targetModsDir)) }
+
                         LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             item {
                                 Column(
                                     Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Color(0x33FF6B2B))
-                                        .border(1.dp, MagmaOrange.copy(alpha = 0.6f), RoundedCornerShape(14.dp)).padding(12.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        .border(1.dp, MagmaOrange.copy(alpha = 0.7f), RoundedCornerShape(14.dp)).padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Text("Abyss Wardrobe & Essentials v1.7.0 (100% FREE)", color = CoinGold, fontWeight = FontWeight.Black, fontSize = 14.sp)
-                                    Text("Bundled offline for MC 1.21.11, 1.21.4 & 1.21.1 • Auto-downloads for all 14 Fabric versions (1.20.4–1.21.11) from Mods → Abyss Core.", color = Color.White, fontSize = 11.sp)
+                                    Text("Abyss Essentials Mod • ${AbyssEssentialsModInstaller.MOD_VERSION_LABEL}", color = CoinGold, fontWeight = FontWeight.Black, fontSize = 14.sp)
+                                    Text(
+                                        "23.51 MB • 227 FREE 3D Cosmetics (1024×1024 HD Wings + 3-Layer Animated Halos + Full Main Pack + 3 Armor Sets), Friends, Emotes, Real Title Skin & Direct P2P!",
+                                        color = Color.White, fontSize = 11.sp
+                                    )
+                                    if (currentVer != null) {
+                                        Text(
+                                            "Active instance: ${currentVer.getVersionName()} (${if (modInstalled) "✓ Installed & SHA-256 verified" else "Ready to install"})",
+                                            color = if (modInstalled) EmeraldOk else ElectricCyan,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    } else {
+                                        Text(
+                                            "Select a Minecraft 1.21.4 Fabric instance first, or download the JAR directly below.",
+                                            color = Muted,
+                                            fontSize = 10.sp
+                                        )
+                                    }
+                                    if (modInstalling || modProgress > 0f) {
+                                        LinearProgressIndicator(
+                                            progress = { modProgress.coerceIn(0f, 1f) },
+                                            color = ElectricCyan,
+                                            trackColor = Color(0x33FFFFFF),
+                                            modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp))
+                                        )
+                                    }
+                                    modStatus?.let {
+                                        Text(it, color = if (modInstalled) EmeraldOk else ElectricCyan, fontSize = 10.sp)
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                        Button(
+                                            enabled = !modInstalling && targetModsDir != null,
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = if (modInstalled) Color(0xFF064E3B) else MagmaOrange,
+                                                contentColor = Color.White
+                                            ),
+                                            modifier = Modifier.weight(1f),
+                                            onClick = {
+                                                val dir = targetModsDir ?: return@Button
+                                                modInstalling = true
+                                                modProgress = 0.05f
+                                                modStatus = "Starting install..."
+                                                scope.launch {
+                                                    val res = AbyssEssentialsModInstaller.install(context, dir) { msg, p ->
+                                                        modStatus = msg
+                                                        modProgress = p
+                                                    }
+                                                    modInstalling = false
+                                                    modInstalled = res.ok
+                                                    modStatus = res.message
+                                                    status = res.message
+                                                    statusIsError = !res.ok
+                                                }
+                                            }
+                                        ) {
+                                            Text(
+                                                when {
+                                                    modInstalling -> "Installing..."
+                                                    modInstalled -> "✓ Installed (1.21.4)"
+                                                    else -> "Download & Install Mod"
+                                                },
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 11.sp
+                                            )
+                                        }
+                                        OutlinedButton(
+                                            onClick = { AbyssEssentialsModInstaller.openDownloadInBrowser(context) }
+                                        ) {
+                                            Text("Direct JAR", color = ElectricCyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                        }
+                                    }
                                 }
                             }
                             items(
                                 listOf(
-                                    "[K]" to "Abyss Wardrobe 3D — Paginated 12 Capes, Skins, 3D toggles (Wings, Halo, Horns, Hats, Masks, Pets, Scythe, Jetpack, Particles)",
-                                    "[P]" to "Abyss Party — Create/Leave, Privacy cycle, Copy Invite, Members & Party Chat (local cache)",
-                                    "[N]" to "Abyss Notifications — Unified Alert Center, Mute & Clear All (local cache)",
-                                    "[I]" to "Abyss Screenshots — In-game Gallery, Open, Delete & Open Folder",
-                                    "[H]" to "Abyss Friends & Chat — Online/Offline count, Chat tab, Copy Invite & Copy ID (local cache)",
-                                    "[B]" to "Radial Emote Wheel — 8 animated emotes with particle bursts",
-                                    "[C]" to "Smooth Zoom (Hold) — Exact FOV restore when released"
+                                    "[G]" to "Abyss Wardrobe Studio — 227 FREE 3D Cosmetics (117 Abyss 3D + 107 Packs+ + 3 Armor Sets)",
+                                    "[O]" to "Abyss Social — Friends, Search, Requests, Direct Messages & Parties (live Supabase API)",
+                                    "[H]" to "World Hosting — Direct P2P + STUN (max 5 players, no port forwarding)",
+                                    "[B]" to "Radial Emote Wheel — 12 animated emotes with 3×8 customizable wheels",
+                                    "[P]" to "Abyss Screenshots — In-game Gallery, Favorites, Rename & Delete"
                                 )
                             ) { (key, desc) ->
                                 Row(
@@ -499,7 +578,7 @@ fun AbyssSocialDialog(
                             }
                             item {
                                 Text(
-                                    "Note: Equipped phone cosmetics are written to <gameDir>/abyss_cosmetics/cosmetics.json and abyss_wardrobe/config.json every time you launch Minecraft. Social screens [P]/[H]/[N] use local cache until live Supabase cloud sync is connected.",
+                                    "Note: Installing Abyss Essentials 1.21.4 automatically removes any duplicate older abyss-wardrobe-1.21.4 JAR from that instance so menus never overlap. Session tokens auto-sync into <gameDir>/abyss_essentials/session.json on Launch.",
                                     color = Muted,
                                     fontSize = 10.sp
                                 )

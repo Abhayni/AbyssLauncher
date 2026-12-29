@@ -44,22 +44,21 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.6.0-abyss
-          name: "Abyss Launcher v3.6.0-abyss (Live Supabase Backend API + Upgraded Login UI + Session Handoff)"
+          tag_name: v3.7.0-abyss
+          name: "Abyss Launcher v3.7.0-abyss (Bundled Abyss Essentials 1.21.4 + Live Supabase API + Login UI)"
           body: |
-            ## Abyss Launcher v3.6.0-abyss (arm64-v8a)
+            ## Abyss Launcher v3.7.0-abyss (arm64-v8a)
             Created by **Abhay (@Abhayni)** — Powered by ZalithLauncher 2 engine (GPL-3.0). **100% FREE forever!**
 
-            ### New in v3.6.0
-            - **Live Supabase Backend API (`abyss-api`):** Replaced legacy `https://abyss-launcher.cloud.run` default URL and `/api/v1/*` routes with live Supabase GoTrue Auth + `https://pxevwfkhrlesfsllsoqm.supabase.co/functions/v1/abyss-api` endpoints (`/api/launcher/bootstrap`, `/api/friends/*`, `/api/messages/*`, `/api/presence`, `/api/notifications/read`, Phoenix Realtime WebSocket).
-            - **Automatic Legacy URL Migration:** Existing saved `abyss-launcher.cloud.run` preferences automatically upgrade to Supabase `abyss-api`.
-            - **Upgraded Mobile Login Interface:**
-              - 3 clean modes: **Sign In** (Email + Password), **Create Account** (Username + Email + Password), and **Token Login**
-              - Live **Backend Health Pill** (`Online v0.4.x` / `Checking` / `Offline`)
-              - **Show / Hide Password** toggle, loading indicator, scrollable layout (keyboard-safe), and crisp error/success banners
-              - Collapsible **Server URL** override with **Reset to Supabase** button
-              - Password-free persistent session restore across app restarts
-            - **Automatic In-Game Session Handoff (`AbyssSessionHandoff`):** Launching Minecraft writes owner-only `abyss_essentials/session.json` so Abyss Essentials signs you in automatically (passwords are NEVER saved).
-            - **Preserved Features:** All 72 FREE offline 3D cosmetics, Essentials v1.7 guide, bundled `AbyssWardrobeMod v1.7.0`, Friends, Chat & Privacy.
-          files: ZalithLauncher/build/outputs/apk/debug/*.apk
+            ### New in v3.7.0
+            - **One-Tap `Download & Install Abyss Essentials Mod (1.21.4)` Button:**
+              - Available in **Essentials 1.21.4** tab AND inside **Mods → Tools strip** for Fabric `1.21.4` instances.
+              - Installs the bundled offline **`abyss-essentials-1.21.4-0.1.0.jar`** (`23.51 MB`, SHA-256 `cb98db2c10752d395e1dda9c82b57c4b7c9f0d380f9fee263d4b283a63634872`) with progress bar & automatic ZIP/SHA-256 verification (plus public GitHub Release fallback).
+              - Includes **227 FREE 3D Cosmetics** (`1024×1024` HD wings, 3-layer animated rune halos, full main Drive pack + 3 armor sets), Real Title Screen skin, live `Player 3D Size`, Emotes & Direct P2P.
+              - Automatically removes any older/duplicate `abyss-wardrobe-1.21.4-*.jar` so menus never overlap.
+            - **Live Supabase Backend API (`abyss-api`):** Replaced legacy `https://abyss-launcher.cloud.run` default URL and `/api/v1/*` routes with live Supabase GoTrue Auth + `https://pxevwfkhrlesfsllsoqm.supabase.co/functions/v1/abyss-api` (auto-migrates saved legacy URLs).
+            - **Upgraded Mobile Login UI:** 3 modes (**Sign In** / **Create Account** / **Token**), live backend health pill, password Show/Hide toggle, loading spinner, collapsible Server URL override, password-free persistent session & **automatic `session.json` handoff** into Minecraft on launch.
+          files: |
+            ZalithLauncher/build/outputs/apk/debug/*.apk
+            ZalithLauncher/src/main/assets/abyss_mods/abyss-essentials-1.21.4-0.1.0.jar
           make_latest: "true"

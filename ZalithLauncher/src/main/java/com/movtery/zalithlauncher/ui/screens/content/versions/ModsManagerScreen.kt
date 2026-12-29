@@ -924,6 +924,37 @@ fun ModsManagerScreen(
                     ) {
                         Text("Updates", style = MaterialTheme.typography.labelSmall, color = Color(0xFF6EE7B7), maxLines = 1)
                     }
+                    if (isFabricInstance && mcVersionStr == "1.21.4") {
+                        var essInstalling by remember { mutableStateOf(false) }
+                        var essDone by remember { mutableStateOf(com.movtery.zalithlauncher.game.abyss.AbyssEssentialsModInstaller.isInstalled(modsDir)) }
+                        androidx.compose.material3.OutlinedButton(
+                            enabled = !essInstalling,
+                            onClick = {
+                                essInstalling = true
+                                coreScope.launch {
+                                    val res = com.movtery.zalithlauncher.game.abyss.AbyssEssentialsModInstaller.install(context, modsDir)
+                                    essInstalling = false
+                                    essDone = res.ok
+                                    contentManager.refresh()
+                                }
+                            },
+                            modifier = Modifier.weight(1f),
+                            shape = RoundedCornerShape(10.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x88FF6B2B)),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                when {
+                                    essInstalling -> "Installing..."
+                                    essDone -> "Essentials ✓"
+                                    else -> "Essentials Mod"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (essDone) Color(0xFF6EE7B7) else Color(0xFFFFA97A),
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
 
                 if (showCrashDialog) {
