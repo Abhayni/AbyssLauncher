@@ -1,7 +1,7 @@
 /*
  * Abyss Launcher — Live Abyss Portal (https://abyss-launcher.cloud.run v0.4.1) Social & Party Client (OkHttp)
- * Shares exact /api/* contracts with AbyssEssentials MC 1.21.4 mod (Login, Friends, Chat, Party & World Share).
- * Optionally supports custom *.supabase.co/functions/v1/* URLs if configured manually in Advanced Server URL.
+ * Shares exact /api/ endpoints with AbyssEssentials MC 1.21.4 mod (Login, Friends, Chat, Party & World Share).
+ * Optionally supports custom *.supabase.co/functions/v1/ URLs if configured manually in Advanced Server URL.
  *
  * SECURITY: Never embed service_role / secret keys or store user passwords.
  * Created by Abhay (@Abhayni) — License: GPL-3.0
