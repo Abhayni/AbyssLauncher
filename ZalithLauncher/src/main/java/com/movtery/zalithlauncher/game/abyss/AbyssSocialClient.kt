@@ -1,10 +1,9 @@
 /*
- * Abyss Launcher — Live Supabase GoTrue + abyss-api Edge Function Social Client (OkHttp)
- * Shares exact API contracts with AbyssEssentials MC 1.21.4 mod, AbyssLauncher-PC & live Supabase.
- * Falls back cleanly to legacy /api/v1 routes ONLY when user configures a custom non-Supabase server.
+ * Abyss Launcher — Live Abyss Portal (https://abyss-launcher.cloud.run v0.4.1) Social & Party Client (OkHttp)
+ * Shares exact /api/* contracts with AbyssEssentials MC 1.21.4 mod (Login, Friends, Chat, Party & World Share).
+ * Optionally supports custom *.supabase.co/functions/v1/* URLs if configured manually in Advanced Server URL.
  *
- * SECURITY: Uses ONLY the public Supabase publishable key (sb_publishable_...).
- * NEVER embed service_role / secret keys or store user passwords.
+ * SECURITY: Never embed service_role / secret keys or store user passwords.
  * Created by Abhay (@Abhayni) — License: GPL-3.0
  */
 
@@ -84,6 +83,34 @@ data class SocialNotification(
     val title: String,
     val body: String,
     val read: Boolean
+)
+
+data class PartyMember(
+    val uid: String,
+    val username: String,
+    val abyssId: String = "",
+    val online: Boolean = false,
+    val inGame: Boolean = false
+)
+
+data class PartyInvite(
+    val id: String,
+    val partyId: String = "",
+    val fromUid: String = "",
+    val fromUsername: String = "Player",
+    val fromAbyssId: String = ""
+)
+
+data class SocialParty(
+    val id: String,
+    val leaderUid: String,
+    val serverIp: String = "",
+    val members: List<PartyMember> = emptyList()
+)
+
+data class PartySnapshot(
+    val party: SocialParty? = null,
+    val invites: List<PartyInvite> = emptyList()
 )
 
 data class BackendHealth(
@@ -226,21 +253,29 @@ class AbyssSocialClient(
 
     suspend fun checkHealth(): BackendHealth = runCatching {
         val safeBase = validateHttps(cleanUrl())
-        if (safeBase.startsWith(AbyssLocalCosmeticsStore.LEGACY_PORTAL_URL, ignoreCase = true)) {
-            return BackendHealth(ok = false, message = "Legacy URL — reset to Supabase abyss-api")
-        }
-        val path = if (isSupabaseBackend(safeBase)) "/api/world-share/health" else "/api/health"
-        val (code, obj) = executeAbs("$safeBase$path", "GET", bearerToken = null)
+        val isSupa = isSupabaseBackend(safeBase)
+        val (code, obj) = executeAbs("$safeBase/api/world-share/health", "GET", bearerToken = null)
         if (code in 200..299 && obj.optBoolean("ok", true)) {
             BackendHealth(
                 ok = true,
                 version = obj.optString("version", ""),
-                mode = obj.optString("mode", if (isSupabaseBackend(safeBase)) "supabase" else "custom"),
+                mode = obj.optString("mode", if (isSupa) "supabase" else "portal"),
                 p2pEnabled = obj.optBoolean("p2pEnabled", false),
                 message = "Online"
             )
         } else {
-            BackendHealth(ok = false, message = "Offline (HTTP $code)")
+            val (hCode, hObj) = executeAbs("$safeBase/api/health", "GET", bearerToken = null)
+            if (hCode in 200..299 && hObj.optBoolean("ok", true)) {
+                BackendHealth(
+                    ok = true,
+                    version = hObj.optString("version", ""),
+                    mode = if (isSupa) "supabase" else "portal",
+                    p2pEnabled = false,
+                    message = "Online"
+                )
+            } else {
+                BackendHealth(ok = false, message = "Offline (HTTP $code)")
+            }
         }
     }.getOrElse { ex ->
         BackendHealth(ok = false, message = ex.message ?: "Unreachable")
@@ -343,12 +378,18 @@ class AbyssSocialClient(
         return BootstrapData(me, friends, incoming, outgoing, notifs, res.optInt("unreadNotifs", notifs.count { !it.read }))
     }
 
-    // ---- Authentication (Live Supabase GoTrue + abyss-api OR legacy custom /api/v1) ----
+    // ---- Authentication (Live Abyss Portal https://abyss-launcher.cloud.run OR optional custom Supabase) ----
+
+    private fun extractToken(obj: JSONObject): String {
+        val direct = obj.optString("token").ifBlank { obj.optString("access_token") }.trim()
+        if (direct.isNotEmpty()) return direct
+        return obj.optJSONObject("session")?.optString("access_token")?.trim().orEmpty()
+    }
 
     suspend fun login(identifierOrEmail: String, password: String): SocialUser {
         val safeBase = validateHttps(cleanUrl())
         val id = identifierOrEmail.trim()
-        if (id.isEmpty()) throw IOException(if (isSupabaseBackend(safeBase)) "Enter your email address." else "Enter your username or Abyss ID.")
+        if (id.isEmpty()) throw IOException(if (isSupabaseBackend(safeBase)) "Enter your email address." else "Enter your Abyss ID, username, or email.")
         if (password.isEmpty()) throw IOException("Enter your password.")
 
         if (isSupabaseBackend(safeBase)) {
@@ -391,16 +432,27 @@ class AbyssSocialClient(
             return parseUser(profile)
         }
 
-        val res = call("/api/v1/auth/login", "POST", JSONObject().apply {
-            put("username", id)
+        // Primary live Abyss Portal: POST https://abyss-launcher.cloud.run/api/launcher/login
+        val res = call("/api/launcher/login", "POST", JSONObject().apply {
+            put("identifier", id)
             put("password", password)
+            put("client", "Abyss Launcher Android")
         }, auth = false)
-        token = res.optString("token")
-        return parseUser(res.getJSONObject("user"))
+        val issued = extractToken(res)
+        if (issued.isEmpty()) {
+            throw IOException("Portal responded without a session token. Try the Token tab.")
+        }
+        token = issued
+        val profile = res.optJSONObject("profile") ?: res.optJSONObject("user")
+            ?: return bootstrap().user
+        return parseUser(profile)
     }
 
     suspend fun register(username: String, password: String, email: String = ""): SocialUser {
         val safeBase = validateHttps(cleanUrl())
+        if (!isSupabaseBackend(safeBase)) {
+            throw IOException("Create your free Abyss account at $safeBase in your browser, then Sign In here with your Abyss ID / Username & Password.")
+        }
         val cleanUser = username.trim()
         if (!Regex("^[A-Za-z0-9_]{3,24}$").matches(cleanUser)) {
             throw IOException("Username must be 3–24 letters, numbers, or underscores.")
@@ -408,58 +460,48 @@ class AbyssSocialClient(
         if (password.length < 6) {
             throw IOException("Password must be at least 6 characters.")
         }
-
-        if (isSupabaseBackend(safeBase)) {
-            val cleanEmail = email.trim()
-            if (!cleanEmail.contains("@")) {
-                throw IOException("Enter a valid email address to create your Abyss account.")
-            }
-            val apiKey = publishableKeyFor(safeBase)
-            if (apiKey.isBlank()) {
-                throw IOException("Custom Supabase URL requires the Token Login tab.")
-            }
-            val (code, obj) = executeAbs(
-                fullUrl = "${supabaseOrigin(safeBase)}/auth/v1/signup",
-                method = "POST",
-                body = JSONObject().apply {
-                    put("email", cleanEmail)
-                    put("password", password)
-                    put("data", JSONObject().apply {
-                        put("username", cleanUser)
-                        put("display_name", cleanUser)
-                    })
-                },
-                bearerToken = null,
-                apiKey = apiKey
-            )
-            if (code !in 200..299) throw IOException(friendlyError(code, obj))
-            val jwt = obj.optString("access_token").trim()
-            if (jwt.isEmpty()) {
-                throw IOException("Account created! Verify your email inbox, then Sign In.")
-            }
-            token = jwt
-            val (pCode, pObj) = executeAbs(
-                fullUrl = "$safeBase/api/launcher/register",
-                method = "POST",
-                body = JSONObject().put("username", cleanUser),
-                bearerToken = jwt,
-                apiKey = apiKey
-            )
-            if (pCode !in 200..299) {
-                token = null
-                throw IOException(friendlyError(pCode, pObj))
-            }
-            val profile = pObj.optJSONObject("profile") ?: pObj.optJSONObject("user")
-                ?: return bootstrap().user
-            return parseUser(profile)
+        val cleanEmail = email.trim()
+        if (!cleanEmail.contains("@")) {
+            throw IOException("Enter a valid email address to create your Abyss account.")
         }
-
-        val res = call("/api/v1/auth/register", "POST", JSONObject().apply {
-            put("username", cleanUser)
-            put("password", password)
-        }, auth = false)
-        token = res.optString("token")
-        return parseUser(res.getJSONObject("user"))
+        val apiKey = publishableKeyFor(safeBase)
+        if (apiKey.isBlank()) {
+            throw IOException("Custom Supabase URL requires the Token Login tab.")
+        }
+        val (code, obj) = executeAbs(
+            fullUrl = "${supabaseOrigin(safeBase)}/auth/v1/signup",
+            method = "POST",
+            body = JSONObject().apply {
+                put("email", cleanEmail)
+                put("password", password)
+                put("data", JSONObject().apply {
+                    put("username", cleanUser)
+                    put("display_name", cleanUser)
+                })
+            },
+            bearerToken = null,
+            apiKey = apiKey
+        )
+        if (code !in 200..299) throw IOException(friendlyError(code, obj))
+        val jwt = obj.optString("access_token").trim()
+        if (jwt.isEmpty()) {
+            throw IOException("Account created! Verify your email inbox, then Sign In.")
+        }
+        token = jwt
+        val (pCode, pObj) = executeAbs(
+            fullUrl = "$safeBase/api/launcher/register",
+            method = "POST",
+            body = JSONObject().put("username", cleanUser),
+            bearerToken = jwt,
+            apiKey = apiKey
+        )
+        if (pCode !in 200..299) {
+            token = null
+            throw IOException(friendlyError(pCode, pObj))
+        }
+        val profile = pObj.optJSONObject("profile") ?: pObj.optJSONObject("user")
+            ?: return bootstrap().user
+        return parseUser(profile)
     }
 
     suspend fun loginWithToken(rawToken: String): SocialUser {
@@ -486,8 +528,6 @@ class AbyssSocialClient(
                 if (apiKey.isNotBlank()) {
                     runCatching { executeAbs("${supabaseOrigin(safeBase)}/auth/v1/logout", "POST", JSONObject(), apiKey = apiKey) }
                 }
-            } else {
-                runCatching { call("/api/v1/auth/logout", "POST") }
             }
         }
         disconnectWs()
@@ -496,227 +536,216 @@ class AbyssSocialClient(
 
     // ---- Profile, Bootstrap & Presence ----
 
-    suspend fun bootstrap(): BootstrapData {
-        return if (isSupabaseBackend()) {
-            parseBootstrap(call("/api/launcher/bootstrap"))
-        } else {
-            val u = parseUser(call("/api/v1/me").getJSONObject("user"))
-            val f = friends()
-            val (inc, out) = requests()
-            val n = notifications()
-            BootstrapData(u, f, inc, out, n, n.count { !it.read })
-        }
-    }
+    suspend fun bootstrap(): BootstrapData = parseBootstrap(call("/api/launcher/bootstrap"))
 
-    suspend fun me(): SocialUser = if (isSupabaseBackend()) bootstrap().user else parseUser(call("/api/v1/me").getJSONObject("user"))
+    suspend fun me(): SocialUser = bootstrap().user
 
-    suspend fun catalog(): List<SocialCosmetic> {
-        // Live Supabase abyss-api keeps all 72+ cosmetics free & bundled client-side.
-        if (isSupabaseBackend()) return emptyList()
-        val arr = call("/api/v1/cosmetics/catalog", auth = false).optJSONArray("items") ?: JSONArray()
-        return List(arr.length()) { i ->
-            val o = arr.getJSONObject(i)
-            val cols = o.optJSONArray("colors")?.let { c -> List(c.length()) { c.optString(it) } }.orEmpty()
-            SocialCosmetic(
-                id = o.optString("id"),
-                name = o.optString("name"),
-                category = o.optString("category"),
-                slot = o.optString("slot"),
-                rarity = o.optString("rarity", "common"),
-                priceCoins = o.optInt("priceCoins", 0),
-                inGameSupported = o.optBoolean("inGameSupported", false),
-                colors = cols,
-                description = o.optString("description")
-            )
-        }
-    }
+    suspend fun catalog(): List<SocialCosmetic> = emptyList() // All 227 cosmetics are free & bundled locally!
 
-    suspend fun buy(cosmeticId: String) = if (isSupabaseBackend()) {
-        JSONObject().put("ok", true).put("free", true)
-    } else call("/api/v1/cosmetics/buy", "POST", JSONObject().put("cosmeticId", cosmeticId))
+    suspend fun buy(cosmeticId: String): JSONObject = JSONObject().put("ok", true).put("free", true)
 
-    suspend fun equip(slot: String, cosmeticId: String?) = if (isSupabaseBackend()) {
-        JSONObject().put("ok", true).put("localOnly", true)
-    } else call("/api/v1/cosmetics/equip", "POST", JSONObject().apply {
-        put("slot", slot)
-        put("cosmeticId", cosmeticId ?: JSONObject.NULL)
-    })
+    suspend fun equip(slot: String, cosmeticId: String?): JSONObject =
+        runCatching {
+            call("/api/cosmetics/equip", "POST", JSONObject().apply {
+                put("slot", slot)
+                put("cosmeticId", cosmeticId ?: JSONObject.NULL)
+            })
+        }.getOrElse { JSONObject().put("ok", true).put("localOnly", true) }
 
-    suspend fun toggleFavorite(cosmeticId: String) = if (isSupabaseBackend()) {
-        JSONObject().put("ok", true).put("localOnly", true)
-    } else call("/api/v1/cosmetics/favorite", "POST", JSONObject().put("cosmeticId", cosmeticId))
+    suspend fun toggleFavorite(cosmeticId: String): JSONObject =
+        runCatching {
+            call("/api/cosmetics/favorite", "POST", JSONObject().put("cosmeticId", cosmeticId))
+        }.getOrElse { JSONObject().put("ok", true).put("localOnly", true) }
 
-    suspend fun gift(recipientId: String, cosmeticId: String) = if (isSupabaseBackend()) {
+    suspend fun gift(recipientId: String, cosmeticId: String): JSONObject {
         throw IOException("All cosmetics are already 100% FREE for every player!")
-    } else call("/api/v1/cosmetics/gift", "POST", JSONObject().apply {
-        put("recipientUserId", recipientId)
-        put("cosmeticId", cosmeticId)
-    })
+    }
 
     suspend fun updatePrivacy(showServer: Boolean, invisible: Boolean? = null): SocialPrivacy {
-        if (isSupabaseBackend()) {
-            val body = JSONObject().apply {
-                put("status", if (invisible == true) "offline" else "online")
-                put("source", "launcher")
-                put("shareServer", showServer)
-                if (invisible != null) put("invisible", invisible)
-            }
-            val p = call("/api/presence", "POST", body).optJSONObject("presence")
-            return SocialPrivacy(
-                showOnline = !(p?.optBoolean("invisible", false) ?: false),
-                showServer = p?.optBoolean("shareServer", showServer) ?: showServer
-            )
+        val body = JSONObject().apply {
+            put("status", if (invisible == true) "offline" else "online")
+            put("source", "launcher")
+            put("shareServer", showServer)
+            if (invisible != null) put("invisible", invisible)
         }
-        val p = call("/api/v1/me/privacy", "PUT", JSONObject().put("showServer", showServer)).optJSONObject("privacy")
+        val p = call("/api/presence", "POST", body).optJSONObject("presence")
         return SocialPrivacy(
-            showOnline = p?.optBoolean("showOnline", true) ?: true,
-            showServer = p?.optBoolean("showServer", true) ?: true
+            showOnline = !(p?.optBoolean("invisible", false) ?: false),
+            showServer = p?.optBoolean("shareServer", showServer) ?: showServer
         )
     }
 
     // ---- Friends ----
 
-    suspend fun friends(): List<SocialUser> {
-        if (isSupabaseBackend()) return bootstrap().friends
-        val arr = call("/api/v1/friends").optJSONArray("friends") ?: JSONArray()
-        return List(arr.length()) { parseUser(arr.getJSONObject(it)) }
-    }
+    suspend fun friends(): List<SocialUser> = bootstrap().friends
 
     suspend fun requests(): Pair<List<SocialRequest>, List<SocialRequest>> {
-        if (isSupabaseBackend()) {
-            val b = bootstrap()
-            return b.incoming to b.outgoing
-        }
-        val res = call("/api/v1/friends/requests")
-        val inc = res.optJSONArray("incoming") ?: JSONArray()
-        val out = res.optJSONArray("outgoing") ?: JSONArray()
-        return List(inc.length()) {
-            val o = inc.getJSONObject(it)
-            SocialRequest(o.optString("id"), from = o.optJSONObject("from")?.let { u -> parseUser(u) })
-        } to List(out.length()) {
-            val o = out.getJSONObject(it)
-            SocialRequest(o.optString("id"), to = o.optJSONObject("to")?.let { u -> parseUser(u) })
-        }
+        val b = bootstrap()
+        return b.incoming to b.outgoing
     }
 
     suspend fun search(q: String): List<SocialUser> {
         val enc = URLEncoder.encode(q.trim(), "UTF-8")
-        val path = if (isSupabaseBackend()) "/api/friends/search?q=$enc" else "/api/v1/friends/search?q=$enc"
-        val arr = call(path).optJSONArray("results") ?: JSONArray()
+        val arr = call("/api/friends/search?q=$enc").optJSONArray("results") ?: JSONArray()
         return List(arr.length()) { parseUser(arr.getJSONObject(it)) }
     }
 
     suspend fun sendRequest(ref: String): JSONObject {
         val clean = ref.trim()
-        val path = if (isSupabaseBackend()) "/api/friends/request" else "/api/v1/friends/request"
-        return call(path, "POST", JSONObject().apply {
+        return call("/api/friends/request", "POST", JSONObject().apply {
             put("ref", clean)
             put("username", clean)
             put("abyssId", clean)
         })
     }
 
-    suspend fun acceptRequest(id: String): JSONObject = if (isSupabaseBackend()) {
+    suspend fun acceptRequest(id: String): JSONObject =
         call("/api/friends/respond", "POST", JSONObject().put("requestId", id).put("action", "accept"))
-    } else call("/api/v1/friends/accept", "POST", JSONObject().put("requestId", id))
 
-    suspend fun rejectRequest(id: String): JSONObject = if (isSupabaseBackend()) {
+    suspend fun rejectRequest(id: String): JSONObject =
         call("/api/friends/respond", "POST", JSONObject().put("requestId", id).put("action", "reject"))
-    } else call("/api/v1/friends/reject", "POST", JSONObject().put("requestId", id))
 
-    suspend fun removeFriend(uid: String): JSONObject = if (isSupabaseBackend()) {
+    suspend fun removeFriend(uid: String): JSONObject =
         call("/api/friends/remove", "POST", JSONObject().put("friendUid", uid))
-    } else call("/api/v1/friends/remove", "POST", JSONObject().put("userId", uid))
 
-    suspend fun blockUser(uid: String): JSONObject = if (isSupabaseBackend()) {
-        // Live abyss-api v0.4.x currently uses removeFriend for unfriending; reject cleanly if block route absent.
+    suspend fun blockUser(uid: String): JSONObject =
         call("/api/friends/remove", "POST", JSONObject().put("friendUid", uid))
-    } else call("/api/v1/friends/block", "POST", JSONObject().put("userId", uid))
+
+    // ---- Parties (Live on https://abyss-launcher.cloud.run/api/party*) ----
+
+    private fun parsePartySnapshot(obj: JSONObject): PartySnapshot {
+        val pObj = obj.optJSONObject("party")
+        val party = if (pObj != null) {
+            val pid = pObj.optString("id").ifBlank { pObj.optString("partyId") }
+            if (pid.isNotBlank()) {
+                val mArr = pObj.optJSONArray("members") ?: JSONArray()
+                val members = List(mArr.length()) { i ->
+                    val m = mArr.getJSONObject(i)
+                    PartyMember(
+                        uid = m.optString("uid").ifBlank { m.optString("id") },
+                        username = m.optString("username", "Player"),
+                        abyssId = m.optString("abyssId", ""),
+                        online = m.optBoolean("online", false),
+                        inGame = m.optBoolean("inGame", false)
+                    )
+                }
+                SocialParty(
+                    id = pid,
+                    leaderUid = pObj.optString("leaderUid").ifBlank { pObj.optString("leaderId") },
+                    serverIp = pObj.optString("serverIp").ifBlank { pObj.optString("serverAddress") },
+                    members = members
+                )
+            } else null
+        } else null
+
+        val invArr = obj.optJSONArray("invites") ?: obj.optJSONArray("partyInvites") ?: JSONArray()
+        val invites = List(invArr.length()) { i ->
+            val inv = invArr.getJSONObject(i)
+            PartyInvite(
+                id = inv.optString("id").ifBlank { inv.optString("inviteId") },
+                partyId = inv.optString("partyId"),
+                fromUid = inv.optString("fromUid"),
+                fromUsername = inv.optString("fromUsername").ifBlank {
+                    inv.optJSONObject("from")?.optString("username").orEmpty().ifBlank { "Player" }
+                },
+                fromAbyssId = inv.optString("fromAbyssId").ifBlank {
+                    inv.optJSONObject("from")?.optString("abyssId").orEmpty()
+                }
+            )
+        }
+        return PartySnapshot(party = party, invites = invites)
+    }
+
+    suspend fun getParty(): PartySnapshot = parsePartySnapshot(call("/api/party"))
+
+    suspend fun createParty(): PartySnapshot = parsePartySnapshot(call("/api/party/create", "POST", JSONObject()))
+
+    suspend fun inviteToParty(friendUid: String): JSONObject =
+        call("/api/party/invite", "POST", JSONObject().put("friendUid", friendUid))
+
+    suspend fun respondPartyInvite(inviteId: String, action: String): PartySnapshot =
+        parsePartySnapshot(call("/api/party/respond", "POST", JSONObject().put("inviteId", inviteId).put("action", action)))
+
+    suspend fun leaveParty(): PartySnapshot =
+        parsePartySnapshot(call("/api/party/leave", "POST", JSONObject()))
+
+    suspend fun disbandParty(): PartySnapshot =
+        parsePartySnapshot(call("/api/party/disband", "POST", JSONObject()))
+
+    suspend fun kickPartyMember(memberUid: String): PartySnapshot =
+        parsePartySnapshot(call("/api/party/kick", "POST", JSONObject().put("memberUid", memberUid)))
+
+    suspend fun promotePartyMember(memberUid: String): PartySnapshot =
+        parsePartySnapshot(call("/api/party/promote", "POST", JSONObject().put("memberUid", memberUid)))
+
+    // ---- World Share (Live on https://abyss-launcher.cloud.run/api/world-share*) ----
+
+    suspend fun worldShareStatus(): JSONObject = call("/api/world-share")
 
     // ---- Messages & Notifications ----
 
     suspend fun messages(peerId: String): List<SocialMessage> {
         val enc = URLEncoder.encode(peerId, "UTF-8")
-        val path = if (isSupabaseBackend()) "/api/launcher/messages?peerUid=$enc" else "/api/v1/messages/$enc"
-        val arr = call(path).optJSONArray("messages") ?: JSONArray()
+        val arr = call("/api/launcher/messages?peerUid=$enc").optJSONArray("messages") ?: JSONArray()
         return List(arr.length()) { parseMessage(arr.getJSONObject(it)) }
     }
 
-    suspend fun sendMessage(peerId: String, body: String): JSONObject = if (isSupabaseBackend()) {
+    suspend fun sendMessage(peerId: String, body: String): JSONObject =
         call("/api/messages/send", "POST", JSONObject().put("toUid", peerId).put("body", body))
-    } else call("/api/v1/messages/${URLEncoder.encode(peerId, "UTF-8")}", "POST", JSONObject().put("body", body))
 
-    suspend fun markRead(peerId: String): JSONObject = if (isSupabaseBackend()) {
+    suspend fun markRead(peerId: String): JSONObject =
         call("/api/messages/read", "POST", JSONObject().put("peerUid", peerId))
-    } else call("/api/v1/messages/${URLEncoder.encode(peerId, "UTF-8")}/read", "POST")
 
-    suspend fun notifications(): List<SocialNotification> {
-        if (isSupabaseBackend()) return bootstrap().notifications
-        val arr = call("/api/v1/notifications").optJSONArray("notifications") ?: JSONArray()
-        return List(arr.length()) {
-            val o = arr.getJSONObject(it)
-            SocialNotification(o.optString("id"), o.optString("title"), o.optString("body"), o.optBoolean("read", false))
-        }
-    }
+    suspend fun notifications(): List<SocialNotification> = bootstrap().notifications
 
-    suspend fun markNotificationsRead(): JSONObject = if (isSupabaseBackend()) {
+    suspend fun markNotificationsRead(): JSONObject =
         call("/api/notifications/read", "POST", JSONObject())
-    } else JSONObject().put("ok", true)
 
-    // ---- Realtime (Supabase Phoenix Channels OR legacy /ws) ----
+    // ---- Realtime (Optional Supabase Phoenix Channels when configured; REST polling on cloud.run) ----
 
     fun connectWs(onEvent: (String) -> Unit, onState: (Boolean) -> Unit) {
         disconnectWs()
         val tok = token ?: return
         val safeBase = runCatching { validateHttps(cleanUrl()) }.getOrNull() ?: return
-        if (isSupabaseBackend(safeBase)) {
-            val apiKey = publishableKeyFor(safeBase)
-            if (apiKey.isBlank()) {
-                onState(false)
-                return
-            }
-            val wsUrl = supabaseOrigin(safeBase).replace(Regex("^http", RegexOption.IGNORE_CASE), "ws") +
-                "/realtime/v1/websocket?apikey=${URLEncoder.encode(apiKey, "UTF-8")}&vsn=1.0.0"
-            socket = http.newWebSocket(Request.Builder().url(wsUrl).build(), object : WebSocketListener() {
-                override fun onOpen(webSocket: WebSocket, response: Response) {
-                    onState(true)
-                    val tables = listOf("friend_requests", "friendships", "messages", "notifications", "presence")
-                    val pgChanges = JSONArray().apply {
-                        tables.forEach { t ->
-                            put(JSONObject().put("event", "*").put("schema", "public").put("table", t))
-                        }
-                    }
-                    val join = JSONObject()
-                        .put("topic", "realtime:public")
-                        .put("event", "phx_join")
-                        .put("payload", JSONObject()
-                            .put("config", JSONObject().put("postgres_changes", pgChanges))
-                            .put("access_token", tok))
-                        .put("ref", "1")
-                    webSocket.send(join.toString())
-                }
-                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = onState(false)
-                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = onState(false)
-                override fun onMessage(webSocket: WebSocket, text: String) {
-                    runCatching {
-                        val msg = JSONObject(text)
-                        if (msg.optString("event") == "postgres_changes") {
-                            val table = msg.optJSONObject("payload")?.optJSONObject("data")?.optString("table").orEmpty()
-                            onEvent(if (table == "messages") "message:new" else "social:$table")
-                        }
-                    }
-                }
-            })
+        if (!isSupabaseBackend(safeBase)) {
+            onState(false)
             return
         }
-        val wsUrl = safeBase.replace(Regex("^http", RegexOption.IGNORE_CASE), "ws") +
-            "/ws?token=" + URLEncoder.encode(tok, "UTF-8")
+        val apiKey = publishableKeyFor(safeBase)
+        if (apiKey.isBlank()) {
+            onState(false)
+            return
+        }
+        val wsUrl = supabaseOrigin(safeBase).replace(Regex("^http", RegexOption.IGNORE_CASE), "ws") +
+            "/realtime/v1/websocket?apikey=${URLEncoder.encode(apiKey, "UTF-8")}&vsn=1.0.0"
         socket = http.newWebSocket(Request.Builder().url(wsUrl).build(), object : WebSocketListener() {
-            override fun onOpen(webSocket: WebSocket, response: Response) { onState(true) }
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) { onState(false) }
-            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) { onState(false) }
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                onState(true)
+                val tables = listOf("friend_requests", "friendships", "messages", "notifications", "presence")
+                val pgChanges = JSONArray().apply {
+                    tables.forEach { t ->
+                        put(JSONObject().put("event", "*").put("schema", "public").put("table", t))
+                    }
+                }
+                val join = JSONObject()
+                    .put("topic", "realtime:public")
+                    .put("event", "phx_join")
+                    .put("payload", JSONObject()
+                        .put("config", JSONObject().put("postgres_changes", pgChanges))
+                        .put("access_token", tok))
+                    .put("ref", "1")
+                webSocket.send(join.toString())
+            }
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = onState(false)
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) = onState(false)
             override fun onMessage(webSocket: WebSocket, text: String) {
-                runCatching { onEvent(JSONObject(text).optString("event")) }
+                runCatching {
+                    val msg = JSONObject(text)
+                    if (msg.optString("event") == "postgres_changes") {
+                        val table = msg.optJSONObject("payload")?.optJSONObject("data")?.optString("table").orEmpty()
+                        onEvent(if (table == "messages") "message:new" else "social:$table")
+                    }
+                }
             }
         })
     }

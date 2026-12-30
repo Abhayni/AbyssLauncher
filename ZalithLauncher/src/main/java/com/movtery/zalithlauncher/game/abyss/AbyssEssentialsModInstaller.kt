@@ -31,10 +31,10 @@ data class EssentialsInstallResult(
 object AbyssEssentialsModInstaller {
     const val MOD_FILENAME = "abyss-essentials-1.21.4-0.1.0.jar"
     const val ASSET_PATH = "abyss_mods/$MOD_FILENAME"
-    const val MOD_VERSION_LABEL = "v0.5.0 HD (MC 1.21.4 Fabric)"
-    const val MOD_SIZE_BYTES = 23_509_425L
-    const val MOD_SHA256 = "cb98db2c10752d395e1dda9c82b57c4b7c9f0d380f9fee263d4b283a63634872"
-    const val RELEASE_TAG = "v3.7.0-abyss"
+    const val MOD_VERSION_LABEL = "v0.5.1 HD (MC 1.21.4 Fabric)"
+    const val MOD_SIZE_BYTES = 23_508_601L
+    const val MOD_SHA256 = "ea769b7d120299f144818c6ac2403c564da1247e5b41a726c08c5f002c0a8b75"
+    const val RELEASE_TAG = "v3.8.0-abyss"
     const val PUBLIC_DOWNLOAD_URL =
         "https://github.com/Abhayni/AbyssLauncher/releases/download/$RELEASE_TAG/$MOD_FILENAME"
 
@@ -94,7 +94,7 @@ object AbyssEssentialsModInstaller {
                     instanceFollowRedirects = true
                     connectTimeout = 15_000
                     readTimeout = 45_000
-                    setRequestProperty("User-Agent", "AbyssLauncher/3.7.0")
+                    setRequestProperty("User-Agent", "AbyssLauncher/3.8.0")
                 }
                 if (conn.responseCode !in 200..299) {
                     throw IOException("Download failed (HTTP ${conn.responseCode}).")

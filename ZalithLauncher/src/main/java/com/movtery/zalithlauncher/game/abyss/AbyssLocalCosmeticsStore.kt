@@ -21,10 +21,10 @@ object AbyssLocalCosmeticsStore {
     private const val KEY_SESSION_ABYSS_ID = "session_abyss_id"
     private const val KEY_SESSION_EMAIL = "session_email"
 
-    const val LEGACY_PORTAL_URL = "https://abyss-launcher.cloud.run"
+    const val DEFAULT_PORTAL_URL = "https://abyss-launcher.cloud.run"
+    const val LEGACY_SUPABASE_API_URL = "https://pxevwfkhrlesfsllsoqm.supabase.co/functions/v1/abyss-api"
     const val DEFAULT_SUPABASE_URL = "https://pxevwfkhrlesfsllsoqm.supabase.co"
     const val DEFAULT_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_FD16I_-Chtq84rw60nj4lA_KmvRSwex"
-    const val DEFAULT_PORTAL_URL = "https://pxevwfkhrlesfsllsoqm.supabase.co/functions/v1/abyss-api"
 
     data class SavedSession(
         val token: String,
@@ -178,7 +178,7 @@ object AbyssLocalCosmeticsStore {
     fun getPortalUrl(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val saved = prefs.getString(KEY_REMOTE_URL, null)?.trim()?.trimEnd('/')
-        if (saved.isNullOrBlank() || saved.startsWith(LEGACY_PORTAL_URL, ignoreCase = true)) {
+        if (saved.isNullOrBlank() || saved.equals(LEGACY_SUPABASE_API_URL, ignoreCase = true)) {
             if (!saved.isNullOrBlank()) {
                 prefs.edit().putString(KEY_REMOTE_URL, DEFAULT_PORTAL_URL).apply()
             }

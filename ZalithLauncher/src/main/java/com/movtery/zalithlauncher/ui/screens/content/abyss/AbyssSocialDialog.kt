@@ -56,11 +56,14 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import android.content.Intent
+import android.net.Uri
 import com.movtery.zalithlauncher.game.abyss.AbyssEssentialsModInstaller
 import com.movtery.zalithlauncher.game.abyss.AbyssLocalCosmeticsStore
 import com.movtery.zalithlauncher.game.abyss.AbyssSocialClient
 import com.movtery.zalithlauncher.game.abyss.AbyssWardrobeSync
 import com.movtery.zalithlauncher.game.abyss.BackendHealth
+import com.movtery.zalithlauncher.game.abyss.PartySnapshot
 import com.movtery.zalithlauncher.game.abyss.SocialCosmetic
 import com.movtery.zalithlauncher.game.abyss.SocialMessage
 import com.movtery.zalithlauncher.game.abyss.SocialNotification
@@ -133,6 +136,8 @@ fun AbyssSocialDialog(
     var messages by remember { mutableStateOf<List<SocialMessage>>(emptyList()) }
     var chatText by remember { mutableStateOf("") }
     var notifs by remember { mutableStateOf<List<SocialNotification>>(emptyList()) }
+    var partySnapshot by remember { mutableStateOf(PartySnapshot()) }
+    var partyBusy by remember { mutableStateOf(false) }
 
     val mergedCatalog = remember(remoteCatalog) {
         if (remoteCatalog.isEmpty()) AbyssLocalCosmeticsStore.CATALOG
@@ -165,6 +170,11 @@ fun AbyssSocialDialog(
         backendHealth = client.checkHealth()
     }
 
+    suspend fun refreshParty() {
+        if (client.token.isNullOrBlank()) return
+        runCatching { client.getParty() }.onSuccess { partySnapshot = it }
+    }
+
     suspend fun refresh() {
         client.baseUrl = backendUrl.trim().ifEmpty { AbyssLocalCosmeticsStore.DEFAULT_PORTAL_URL }
         runCatching { remoteCatalog = client.catalog() }
@@ -185,11 +195,13 @@ fun AbyssSocialDialog(
                         email = email
                     )
                 }
+                refreshParty()
             }
             .onFailure { ex ->
                 if (ex.message?.contains("expired", ignoreCase = true) == true || ex.message?.contains("401") == true) {
                     client.token = null
                     user = null
+                    partySnapshot = PartySnapshot()
                     AbyssLocalCosmeticsStore.clearSession(context)
                     status = "Session expired — please sign in again."
                     statusIsError = true
@@ -277,6 +289,7 @@ fun AbyssSocialDialog(
                     "cosmetics" to "Cosmetics (${mergedCatalog.size})",
                     "essentials" to "Essentials 1.21.4",
                     "friends" to "Friends${if (incoming.isNotEmpty()) " (${incoming.size})" else ""}",
+                    "party" to "Party${if (partySnapshot.invites.isNotEmpty()) " (${partySnapshot.invites.size})" else if (partySnapshot.party != null) " (${partySnapshot.party!!.members.size})" else ""}",
                     "chat" to "Chat${friends.sumOf { it.unreadCount }.let { if (it > 0) " ($it)" else "" }}",
                     "account" to if (user != null) "Account" else "Sign In"
                 ).forEach { (id, label) ->
@@ -559,7 +572,7 @@ fun AbyssSocialDialog(
                             items(
                                 listOf(
                                     "[G]" to "Abyss Wardrobe Studio — 227 FREE 3D Cosmetics (117 Abyss 3D + 107 Packs+ + 3 Armor Sets)",
-                                    "[O]" to "Abyss Social — Friends, Search, Requests, Direct Messages & Parties (live Supabase API)",
+                                    "[O]" to "Abyss Social — Friends, Search, Requests, Direct Messages & Parties (live abyss-launcher.cloud.run)",
                                     "[H]" to "World Hosting — Direct P2P + STUN (max 5 players, no port forwarding)",
                                     "[B]" to "Radial Emote Wheel — 12 animated emotes with 3×8 customizable wheels",
                                     "[P]" to "Abyss Screenshots — In-game Gallery, Favorites, Rename & Delete"
@@ -599,7 +612,7 @@ fun AbyssSocialDialog(
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                // Live Supabase Backend Status Card
+                                // Live Abyss Portal Backend Status Card
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -613,7 +626,7 @@ fun AbyssSocialDialog(
                                     Column(Modifier.weight(1f)) {
                                         Text(
                                             when {
-                                                h == null -> "● Checking Abyss API..."
+                                                h == null -> "● Checking Abyss Portal..."
                                                 h.ok -> "● ${if (isSupa) "Supabase API" else "Portal"} Online${if (h.version.isNotBlank()) " v${h.version}" else ""}"
                                                 else -> "● ${h.message.ifBlank { "Offline" }}"
                                             },
@@ -643,14 +656,14 @@ fun AbyssSocialDialog(
                                         when (authMode) {
                                             "register" -> "Create Abyss Account"
                                             "token" -> "Session Token Sign In"
-                                            else -> "Sign In to Abyss"
+                                            else -> "Sign In to Abyss Portal"
                                         },
                                         color = Color.White,
                                         fontWeight = FontWeight.Black,
                                         fontSize = 17.sp
                                     )
                                     Text(
-                                        "Sync Friends, Chat & P2P World Invites across Android & PC. Session auto-syncs into Minecraft on Launch!",
+                                        "Sync Friends, Chat, Party & P2P World Invites via abyss-launcher.cloud.run. Session auto-syncs into Minecraft on Launch!",
                                         color = Muted,
                                         fontSize = 11.sp
                                     )
@@ -699,12 +712,41 @@ fun AbyssSocialDialog(
                                     OutlinedTextField(
                                         value = bearerTokenInput,
                                         onValueChange = { bearerTokenInput = it },
-                                        label = { Text("Supabase Access Token (Bearer)") },
+                                        label = { Text("Portal Session Token (Bearer)") },
                                         modifier = Modifier.fillMaxWidth(),
                                         minLines = 2,
                                         maxLines = 4,
                                         enabled = !authBusy
                                     )
+                                } else if (authMode == "register" && !isSupa) {
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clip(RoundedCornerShape(12.dp))
+                                            .background(SurfaceGlass)
+                                            .border(1.dp, ElectricCyan.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                                            .padding(12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Text(
+                                            "Create your free Abyss Account on the web portal, then return here and Sign In with your Abyss ID / Username & Password.",
+                                            color = Color.White,
+                                            fontSize = 11.sp
+                                        )
+                                        OutlinedButton(
+                                            onClick = {
+                                                runCatching {
+                                                    val target = backendUrl.trim().ifEmpty { AbyssLocalCosmeticsStore.DEFAULT_PORTAL_URL }
+                                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)).apply {
+                                                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                                    })
+                                                }
+                                            },
+                                            modifier = Modifier.fillMaxWidth()
+                                        ) {
+                                            Text("Open abyss-launcher.cloud.run", color = ElectricCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                        }
+                                    }
                                 } else {
                                     if (authMode == "register") {
                                         OutlinedTextField(
@@ -719,7 +761,7 @@ fun AbyssSocialDialog(
                                     OutlinedTextField(
                                         value = email,
                                         onValueChange = { email = it },
-                                        label = { Text(if (isSupa) "Email Address" else "Username, Email or ABY-ID") },
+                                        label = { Text(if (isSupa) "Email Address" else "Abyss ID / Username / Email") },
                                         modifier = Modifier.fillMaxWidth(),
                                         singleLine = true,
                                         enabled = !authBusy
@@ -727,7 +769,7 @@ fun AbyssSocialDialog(
                                     OutlinedTextField(
                                         value = password,
                                         onValueChange = { password = it },
-                                        label = { Text(if (authMode == "register") "Password (min 6 chars)" else "Password") },
+                                        label = { Text(if (authMode == "register") "Password (min 6 chars)" else "Launcher Password") },
                                         visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
                                         trailingIcon = {
                                             TextButton(onClick = { showPassword = !showPassword }) {
@@ -741,68 +783,70 @@ fun AbyssSocialDialog(
                                 }
 
                                 // Primary Submit Button with live loading indicator
-                                Button(
-                                    onClick = {
-                                        scope.launch {
-                                            authBusy = true
-                                            status = null
-                                            statusIsError = false
-                                            val cleanUrl = backendUrl.trim().ifEmpty { AbyssLocalCosmeticsStore.DEFAULT_PORTAL_URL }
-                                            AbyssLocalCosmeticsStore.setPortalUrl(context, cleanUrl)
-                                            client.baseUrl = cleanUrl
-                                            val result = runCatching {
-                                                when (authMode) {
-                                                    "register" -> client.register(username, password, email)
-                                                    "token" -> client.loginWithToken(bearerTokenInput)
-                                                    else -> client.login(email, password)
-                                                }
-                                            }
-                                            authBusy = false
-                                            result.onSuccess { u ->
-                                                user = u
-                                                password = ""
-                                                bearerTokenInput = ""
-                                                client.token?.let { tok ->
-                                                    AbyssLocalCosmeticsStore.saveSession(
-                                                        context = context,
-                                                        token = tok,
-                                                        userId = u.id,
-                                                        username = u.username,
-                                                        abyssId = u.abyssId,
-                                                        email = email
-                                                    )
-                                                }
-                                                status = "Signed in as ${u.username} (${u.abyssId}) — auto-syncs on Launch!"
+                                if (!(authMode == "register" && !isSupa)) {
+                                    Button(
+                                        onClick = {
+                                            scope.launch {
+                                                authBusy = true
+                                                status = null
                                                 statusIsError = false
-                                                attachWs()
-                                                refresh()
-                                            }.onFailure { err ->
-                                                status = err.message ?: "Authentication failed."
-                                                statusIsError = true
+                                                val cleanUrl = backendUrl.trim().ifEmpty { AbyssLocalCosmeticsStore.DEFAULT_PORTAL_URL }
+                                                AbyssLocalCosmeticsStore.setPortalUrl(context, cleanUrl)
+                                                client.baseUrl = cleanUrl
+                                                val result = runCatching {
+                                                    when (authMode) {
+                                                        "register" -> client.register(username, password, email)
+                                                        "token" -> client.loginWithToken(bearerTokenInput)
+                                                        else -> client.login(email, password)
+                                                    }
+                                                }
+                                                authBusy = false
+                                                result.onSuccess { u ->
+                                                    user = u
+                                                    password = ""
+                                                    bearerTokenInput = ""
+                                                    client.token?.let { tok ->
+                                                        AbyssLocalCosmeticsStore.saveSession(
+                                                            context = context,
+                                                            token = tok,
+                                                            userId = u.id,
+                                                            username = u.username,
+                                                            abyssId = u.abyssId,
+                                                            email = email
+                                                        )
+                                                    }
+                                                    status = "Signed in as ${u.username} (${u.abyssId}) — auto-syncs on Launch!"
+                                                    statusIsError = false
+                                                    attachWs()
+                                                    refresh()
+                                                }.onFailure { err ->
+                                                    status = err.message ?: "Authentication failed."
+                                                    statusIsError = true
+                                                }
                                             }
+                                        },
+                                        enabled = !authBusy,
+                                        colors = ButtonDefaults.buttonColors(containerColor = MagmaOrange, contentColor = Color.White),
+                                        modifier = Modifier.fillMaxWidth().height(46.dp)
+                                    ) {
+                                        if (authBusy) {
+                                            CircularProgressIndicator(
+                                                color = Color.White,
+                                                strokeWidth = 2.dp,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                            Spacer(Modifier.size(8.dp))
+                                            Text("Connecting...", fontWeight = FontWeight.Bold)
+                                        } else {
+                                            Text(
+                                                when (authMode) {
+                                                    "register" -> "Create Account"
+                                                    "token" -> "Verify & Sign In"
+                                                    else -> "Sign In"
+                                                },
+                                                fontWeight = FontWeight.Bold
+                                            )
                                         }
-                                    },
-                                    enabled = !authBusy,
-                                    colors = ButtonDefaults.buttonColors(containerColor = MagmaOrange, contentColor = Color.White),
-                                    modifier = Modifier.fillMaxWidth().height(46.dp)
-                                ) {
-                                    if (authBusy) {
-                                        CircularProgressIndicator(
-                                            color = Color.White,
-                                            strokeWidth = 2.dp,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                        Spacer(Modifier.size(8.dp))
-                                        Text("Connecting...", fontWeight = FontWeight.Bold)
-                                    } else {
-                                        Text(
-                                            when (authMode) {
-                                                "register" -> "Create Account"
-                                                "token" -> "Verify & Sign In"
-                                                else -> "Sign In"
-                                            },
-                                            fontWeight = FontWeight.Bold
-                                        )
                                     }
                                 }
 
@@ -825,7 +869,7 @@ fun AbyssSocialDialog(
                                             AbyssLocalCosmeticsStore.setPortalUrl(context, backendUrl)
                                             scope.launch { refreshHealth() }
                                         }) {
-                                            Text("Reset to Supabase", color = ElectricCyan, fontSize = 11.sp)
+                                            Text("Reset to Portal", color = ElectricCyan, fontSize = 11.sp)
                                         }
                                     }
                                 }
@@ -834,7 +878,7 @@ fun AbyssSocialDialog(
                                     OutlinedTextField(
                                         value = backendUrl,
                                         onValueChange = { backendUrl = it },
-                                        label = { Text("Abyss Portal / Supabase Edge Function URL") },
+                                        label = { Text("Abyss Portal URL (default: https://abyss-launcher.cloud.run)") },
                                         modifier = Modifier.fillMaxWidth(),
                                         singleLine = true,
                                         enabled = !authBusy
@@ -890,6 +934,217 @@ fun AbyssSocialDialog(
                                             }) { Text("Chat", fontSize = 10.sp) }
                                             OutlinedButton(onClick = { scope.launch { client.removeFriend(f.id); refresh() } }) { Text("Remove", fontSize = 10.sp) }
                                             OutlinedButton(onClick = { scope.launch { client.blockUser(f.id); refresh() } }) { Text("Block", fontSize = 10.sp) }
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (tab == "party") {
+                            val p = partySnapshot.party
+                            val isLeader = p != null && p.leaderUid == me.id
+                            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                item {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            if (p != null) "Active Party (${p.members.size})" else "Abyss Party",
+                                            color = MagmaOrange,
+                                            fontWeight = FontWeight.Black,
+                                            fontSize = 13.sp
+                                        )
+                                        TextButton(
+                                            enabled = !partyBusy,
+                                            onClick = { scope.launch { refreshParty() } }
+                                        ) { Text("Refresh", color = ElectricCyan, fontSize = 11.sp) }
+                                    }
+                                }
+
+                                if (partySnapshot.invites.isNotEmpty()) {
+                                    item { Text("Incoming Party Invites", color = AbyssPurple, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                                    items(partySnapshot.invites, key = { it.id }) { inv ->
+                                        Row(
+                                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(SurfaceGlass).padding(10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(inv.fromUsername, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                                if (inv.fromAbyssId.isNotBlank()) {
+                                                    Text(inv.fromAbyssId, color = ElectricCyan, fontSize = 10.sp)
+                                                }
+                                            }
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Button(
+                                                    enabled = !partyBusy,
+                                                    onClick = {
+                                                        scope.launch {
+                                                            partyBusy = true
+                                                            runCatching { client.respondPartyInvite(inv.id, "accept") }
+                                                                .onSuccess { partySnapshot = it; status = "Joined party!"; statusIsError = false }
+                                                                .onFailure { status = it.message; statusIsError = true }
+                                                            partyBusy = false
+                                                        }
+                                                    }
+                                                ) { Text("Accept", fontSize = 10.sp) }
+                                                OutlinedButton(
+                                                    enabled = !partyBusy,
+                                                    onClick = {
+                                                        scope.launch {
+                                                            partyBusy = true
+                                                            runCatching { client.respondPartyInvite(inv.id, "decline") }
+                                                                .onSuccess { partySnapshot = it; status = "Invite declined."; statusIsError = false }
+                                                                .onFailure { status = it.message; statusIsError = true }
+                                                            partyBusy = false
+                                                        }
+                                                    }
+                                                ) { Text("Decline", fontSize = 10.sp) }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (p == null) {
+                                    item {
+                                        Column(
+                                            Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(SurfaceGlass).padding(14.dp),
+                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                "No active party yet. Create one to invite friends & join worlds together via abyss-launcher.cloud.run!",
+                                                color = Muted,
+                                                fontSize = 11.sp
+                                            )
+                                            Button(
+                                                enabled = !partyBusy,
+                                                colors = ButtonDefaults.buttonColors(containerColor = MagmaOrange, contentColor = Color.White),
+                                                onClick = {
+                                                    scope.launch {
+                                                        partyBusy = true
+                                                        runCatching { client.createParty() }
+                                                            .onSuccess { partySnapshot = it; status = "Party created!"; statusIsError = false }
+                                                            .onFailure { status = it.message; statusIsError = true }
+                                                        partyBusy = false
+                                                    }
+                                                },
+                                                modifier = Modifier.fillMaxWidth()
+                                            ) { Text("Create Party", fontWeight = FontWeight.Bold) }
+                                        }
+                                    }
+                                } else {
+                                    item { Text("Members (${p.members.size})", color = ElectricCyan, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                                    items(p.members, key = { it.uid }) { m ->
+                                        val isRowLeader = m.uid == p.leaderUid
+                                        Row(
+                                            Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(SurfaceGlass).padding(10.dp),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text(
+                                                    "${if (isRowLeader) "👑 " else ""}${m.username}",
+                                                    color = Color.White,
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 12.sp
+                                                )
+                                                Text(
+                                                    (if (m.inGame) "In Game" else if (m.online) "Online" else "Offline") +
+                                                        if (m.abyssId.isNotBlank()) " • ${m.abyssId}" else "",
+                                                    color = Muted,
+                                                    fontSize = 10.sp
+                                                )
+                                            }
+                                            if (isLeader && !isRowLeader) {
+                                                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                    OutlinedButton(
+                                                        enabled = !partyBusy,
+                                                        onClick = {
+                                                            scope.launch {
+                                                                partyBusy = true
+                                                                runCatching { client.promotePartyMember(m.uid) }
+                                                                    .onSuccess { partySnapshot = it; status = "Promoted ${m.username}."; statusIsError = false }
+                                                                    .onFailure { status = it.message; statusIsError = true }
+                                                                partyBusy = false
+                                                            }
+                                                        }
+                                                    ) { Text("Crown", fontSize = 10.sp) }
+                                                    OutlinedButton(
+                                                        enabled = !partyBusy,
+                                                        onClick = {
+                                                            scope.launch {
+                                                                partyBusy = true
+                                                                runCatching { client.kickPartyMember(m.uid) }
+                                                                    .onSuccess { partySnapshot = it; status = "Removed ${m.username}."; statusIsError = false }
+                                                                    .onFailure { status = it.message; statusIsError = true }
+                                                                partyBusy = false
+                                                            }
+                                                        }
+                                                    ) { Text("Kick", fontSize = 10.sp, color = Color(0xFFFB7185)) }
+                                                }
+                                            }
+                                        }
+                                    }
+                                    item {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                            OutlinedButton(
+                                                enabled = !partyBusy,
+                                                modifier = Modifier.weight(1f),
+                                                onClick = {
+                                                    scope.launch {
+                                                        partyBusy = true
+                                                        runCatching { client.leaveParty() }
+                                                            .onSuccess { partySnapshot = it; status = "Left party."; statusIsError = false }
+                                                            .onFailure { status = it.message; statusIsError = true }
+                                                        partyBusy = false
+                                                    }
+                                                }
+                                            ) { Text("Leave Party", fontSize = 11.sp) }
+                                            if (isLeader) {
+                                                OutlinedButton(
+                                                    enabled = !partyBusy,
+                                                    modifier = Modifier.weight(1f),
+                                                    onClick = {
+                                                        scope.launch {
+                                                            partyBusy = true
+                                                            runCatching { client.disbandParty() }
+                                                                .onSuccess { partySnapshot = it; status = "Party disbanded."; statusIsError = false }
+                                                                .onFailure { status = it.message; statusIsError = true }
+                                                            partyBusy = false
+                                                        }
+                                                    }
+                                                ) { Text("Disband", color = Color(0xFFFB7185), fontSize = 11.sp) }
+                                            }
+                                        }
+                                    }
+                                    val memberIds = p.members.map { it.uid }.toSet()
+                                    val invitable = friends.filter { !memberIds.contains(it.id) }
+                                    if (invitable.isNotEmpty()) {
+                                        item { Text("Invite Friends", color = CoinGold, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                                        items(invitable, key = { "pinv_${it.id}" }) { f ->
+                                            Row(
+                                                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(SurfaceGlass).padding(10.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    "${if (f.inGame) "🎮" else if (f.online) "🟢" else "⚫"} ${f.username}",
+                                                    color = Color.White,
+                                                    fontSize = 12.sp
+                                                )
+                                                Button(
+                                                    enabled = !partyBusy,
+                                                    onClick = {
+                                                        scope.launch {
+                                                            partyBusy = true
+                                                            runCatching { client.inviteToParty(f.id) }
+                                                                .onSuccess { status = "Party invite sent to ${f.username}!"; statusIsError = false }
+                                                                .onFailure { status = it.message; statusIsError = true }
+                                                            partyBusy = false
+                                                        }
+                                                    }
+                                                ) { Text("Invite", fontSize = 10.sp) }
+                                            }
                                         }
                                     }
                                 }
@@ -950,7 +1205,7 @@ fun AbyssSocialDialog(
                                         Text("${me.username} (${me.abyssId})", color = Color.White, fontWeight = FontWeight.Black, fontSize = 14.sp)
                                         Text(
                                             if (client.isSupabaseBackend(backendUrl)) "● Connected to Supabase abyss-api • Auto-syncs on Launch"
-                                            else "● Connected to ${backendUrl.removePrefix("https://").take(42)}",
+                                            else "● Connected to ${backendUrl.removePrefix("https://").take(42)} • Auto-syncs on Launch",
                                             color = EmeraldOk, fontSize = 10.sp
                                         )
                                         if (me.coins > 0) {
@@ -998,6 +1253,7 @@ fun AbyssSocialDialog(
                                                 incoming = emptyList()
                                                 messages = emptyList()
                                                 notifs = emptyList()
+                                                partySnapshot = PartySnapshot()
                                                 wsLive = false
                                                 status = "Signed out (local 72 cosmetics preserved)."
                                                 statusIsError = false

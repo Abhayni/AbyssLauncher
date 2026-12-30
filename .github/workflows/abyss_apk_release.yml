@@ -44,20 +44,22 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.7.0-abyss
-          name: "Abyss Launcher v3.7.0-abyss (Bundled Abyss Essentials 1.21.4 + Live Supabase API + Login UI)"
+          tag_name: v3.8.0-abyss
+          name: "Abyss Launcher v3.8.0-abyss (Portal cloud.run + Live Party API + Fixed 3D Preview Mod)"
           body: |
-            ## Abyss Launcher v3.7.0-abyss (arm64-v8a)
+            ## Abyss Launcher v3.8.0-abyss (arm64-v8a)
             Created by **Abhay (@Abhayni)** — Powered by ZalithLauncher 2 engine (GPL-3.0). **100% FREE forever!**
 
-            ### New in v3.7.0
-            - **One-Tap `Download & Install Abyss Essentials Mod (1.21.4)` Button:**
-              - Available in **Essentials 1.21.4** tab AND inside **Mods → Tools strip** for Fabric `1.21.4` instances.
-              - Installs the bundled offline **`abyss-essentials-1.21.4-0.1.0.jar`** (`23.51 MB`, SHA-256 `cb98db2c10752d395e1dda9c82b57c4b7c9f0d380f9fee263d4b283a63634872`) with progress bar & automatic ZIP/SHA-256 verification (plus public GitHub Release fallback).
-              - Includes **227 FREE 3D Cosmetics** (`1024×1024` HD wings, 3-layer animated rune halos, full main Drive pack + 3 armor sets), Real Title Screen skin, live `Player 3D Size`, Emotes & Direct P2P.
-              - Automatically removes any older/duplicate `abyss-wardrobe-1.21.4-*.jar` so menus never overlap.
-            - **Live Supabase Backend API (`abyss-api`):** Replaced legacy `https://abyss-launcher.cloud.run` default URL and `/api/v1/*` routes with live Supabase GoTrue Auth + `https://pxevwfkhrlesfsllsoqm.supabase.co/functions/v1/abyss-api` (auto-migrates saved legacy URLs).
-            - **Upgraded Mobile Login UI:** 3 modes (**Sign In** / **Create Account** / **Token**), live backend health pill, password Show/Hide toggle, loading spinner, collapsible Server URL override, password-free persistent session & **automatic `session.json` handoff** into Minecraft on launch.
+            ### New in v3.8.0
+            - **Switched Default Backend Back to `https://abyss-launcher.cloud.run` (Live `abyss-portal` `v0.4.1`):**
+              - Login (`POST /api/launcher/login`), Friends, Chat, Notifications, Presence, **Party API** (`/api/party*`) and **World Share / P2P** (`/api/world-share*`) all point directly to **`https://abyss-launcher.cloud.run`**.
+              - Auto-migrates any previously saved Supabase Edge Function default URL back to `https://abyss-launcher.cloud.run`.
+              - Includes a **Party** tab inside Abyss Social (Create Party, Invite Friends, Accept/Decline Invites, Leave/Disband, Kick/Promote).
+            - **Updated Bundled `abyss-essentials-1.21.4-0.1.0.jar` (`v0.5.1 HD`):**
+              - Fixed the **double-arm / double-floating-legs bug** in the 3D Cosmetics/Emotes preview and in-game emotes (MC 1.21.4 outer skin layers are child `ModelPart`s; removed redundant `copyTransform` and duplicate child `.render()` calls).
+              - Restored `https://abyss-launcher.cloud.run` as default for Login, Friends, Party & World Share.
+              - Size: `23,508,601` bytes (`23.51 MB`), SHA-256: `ea769b7d120299f144818c6ac2403c564da1247e5b41a726c08c5f002c0a8b75`.
+              - Preserves all **227 FREE 3D Cosmetics** (`1024×1024` HD wings, 3-layer animated rune halos, full main Drive pack + 3 armor sets).
           files: |
             ZalithLauncher/build/outputs/apk/debug/*.apk
             ZalithLauncher/src/main/assets/abyss_mods/abyss-essentials-1.21.4-0.1.0.jar
