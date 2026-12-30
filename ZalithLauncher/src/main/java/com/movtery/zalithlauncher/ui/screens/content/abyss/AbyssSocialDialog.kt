@@ -572,7 +572,7 @@ fun AbyssSocialDialog(
                             items(
                                 listOf(
                                     "[G]" to "Abyss Wardrobe Studio — 227 FREE 3D Cosmetics (117 Abyss 3D + 107 Packs+ + 3 Armor Sets)",
-                                    "[O]" to "Abyss Social — Friends, Search, Requests, Direct Messages & Parties (live abyss-launcher.cloud.run)",
+                                    "[O]" to "Abyss Social — Friends, Search, Requests, Direct Messages & Parties (live abhayni.github.io/abyss-accounts)",
                                     "[H]" to "World Hosting — Direct P2P + STUN (max 5 players, no port forwarding)",
                                     "[B]" to "Radial Emote Wheel — 12 animated emotes with 3×8 customizable wheels",
                                     "[P]" to "Abyss Screenshots — In-game Gallery, Favorites, Rename & Delete"
@@ -663,7 +663,7 @@ fun AbyssSocialDialog(
                                         fontSize = 17.sp
                                     )
                                     Text(
-                                        "Sync Friends, Chat, Party & P2P World Invites via abyss-launcher.cloud.run. Session auto-syncs into Minecraft on Launch!",
+                                        "Sync Friends, Chat, Party & P2P World Invites via abhayni.github.io/abyss-accounts. Session auto-syncs into Minecraft on Launch!",
                                         color = Muted,
                                         fontSize = 11.sp
                                     )
@@ -736,7 +736,7 @@ fun AbyssSocialDialog(
                                         OutlinedButton(
                                             onClick = {
                                                 runCatching {
-                                                    val target = backendUrl.trim().ifEmpty { AbyssLocalCosmeticsStore.DEFAULT_PORTAL_URL }
+                                                    val target = AbyssLocalCosmeticsStore.DEFAULT_WEB_URL
                                                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(target)).apply {
                                                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                                                     })
@@ -744,7 +744,7 @@ fun AbyssSocialDialog(
                                             },
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Text("Open abyss-launcher.cloud.run", color = ElectricCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                                            Text("Open Abyss Accounts Portal", color = ElectricCyan, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                                         }
                                     }
                                 } else {
@@ -878,7 +878,7 @@ fun AbyssSocialDialog(
                                     OutlinedTextField(
                                         value = backendUrl,
                                         onValueChange = { backendUrl = it },
-                                        label = { Text("Abyss Portal URL (default: https://abyss-launcher.cloud.run)") },
+                                        label = { Text("Abyss Portal URL (default: https://abhayni.github.io/abyss-accounts/)") },
                                         modifier = Modifier.fillMaxWidth(),
                                         singleLine = true,
                                         enabled = !authBusy
@@ -1012,7 +1012,7 @@ fun AbyssSocialDialog(
                                             verticalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             Text(
-                                                "No active party yet. Create one to invite friends & join worlds together via abyss-launcher.cloud.run!",
+                                                "No active party yet. Create one to invite friends & join worlds together via abhayni.github.io/abyss-accounts!",
                                                 color = Muted,
                                                 fontSize = 11.sp
                                             )

@@ -1,5 +1,5 @@
 /*
- * Abyss Launcher — Live Abyss Portal (https://abyss-launcher.cloud.run v0.4.1) Social & Party Client (OkHttp)
+ * Abyss Launcher — Live Abyss Portal (https://pxevwfkhrlesfsllsoqm.supabase.co/functions/v1/abyss-api v0.4.1) Social & Party Client (OkHttp)
  * Shares exact /api/ endpoints with AbyssEssentials MC 1.21.4 mod (Login, Friends, Chat, Party & World Share).
  * Optionally supports custom *.supabase.co/functions/v1/ URLs if configured manually in Advanced Server URL.
  *
@@ -378,7 +378,7 @@ class AbyssSocialClient(
         return BootstrapData(me, friends, incoming, outgoing, notifs, res.optInt("unreadNotifs", notifs.count { !it.read }))
     }
 
-    // ---- Authentication (Live Abyss Portal https://abyss-launcher.cloud.run OR optional custom Supabase) ----
+    // ---- Authentication (Live Abyss Portal https://pxevwfkhrlesfsllsoqm.supabase.co/functions/v1/abyss-api OR optional custom Supabase) ----
 
     private fun extractToken(obj: JSONObject): String {
         val direct = obj.optString("token").ifBlank { obj.optString("access_token") }.trim()
@@ -389,50 +389,10 @@ class AbyssSocialClient(
     suspend fun login(identifierOrEmail: String, password: String): SocialUser {
         val safeBase = validateHttps(cleanUrl())
         val id = identifierOrEmail.trim()
-        if (id.isEmpty()) throw IOException(if (isSupabaseBackend(safeBase)) "Enter your email address." else "Enter your Abyss ID, username, or email.")
+        if (id.isEmpty()) throw IOException("Enter your Abyss ID, username, or email.")
         if (password.isEmpty()) throw IOException("Enter your password.")
 
-        if (isSupabaseBackend(safeBase)) {
-            if (!id.contains("@")) {
-                throw IOException("Enter your registered email address for Supabase Sign In.")
-            }
-            val apiKey = publishableKeyFor(safeBase)
-            if (apiKey.isBlank()) {
-                throw IOException("Custom Supabase URL requires the Token Login tab.")
-            }
-            val (code, obj) = executeAbs(
-                fullUrl = "${supabaseOrigin(safeBase)}/auth/v1/token?grant_type=password",
-                method = "POST",
-                body = JSONObject().put("email", id).put("password", password),
-                bearerToken = null,
-                apiKey = apiKey
-            )
-            if (code !in 200..299) throw IOException(friendlyError(code, obj))
-            val jwt = obj.optString("access_token").trim()
-            if (jwt.isEmpty()) throw IOException("Supabase returned no access token.")
-            token = jwt
-
-            val (pCode, pObj) = executeAbs(
-                fullUrl = "$safeBase/api/launcher/login",
-                method = "POST",
-                body = JSONObject(),
-                bearerToken = jwt,
-                apiKey = apiKey
-            )
-            if (pCode == 404) {
-                token = null
-                throw IOException("Abyss profile not created yet. Switch to Create Account tab once.")
-            }
-            if (pCode !in 200..299) {
-                token = null
-                throw IOException(friendlyError(pCode, pObj))
-            }
-            val profile = pObj.optJSONObject("profile") ?: pObj.optJSONObject("user")
-                ?: return bootstrap().user
-            return parseUser(profile)
-        }
-
-        // Primary live Abyss Portal: POST https://abyss-launcher.cloud.run/api/launcher/login
+        // Unified Supabase login (accepts email, username, or ABY-XXXX-XXXX + password)
         val res = call("/api/launcher/login", "POST", JSONObject().apply {
             put("identifier", id)
             put("password", password)
@@ -611,7 +571,7 @@ class AbyssSocialClient(
     suspend fun blockUser(uid: String): JSONObject =
         call("/api/friends/remove", "POST", JSONObject().put("friendUid", uid))
 
-    // ---- Parties (Live on https://abyss-launcher.cloud.run/api/party*) ----
+    // ---- Parties (Live on https://pxevwfkhrlesfsllsoqm.supabase.co/functions/v1/abyss-api/api/party*) ----
 
     private fun parsePartySnapshot(obj: JSONObject): PartySnapshot {
         val pObj = obj.optJSONObject("party")
@@ -678,7 +638,7 @@ class AbyssSocialClient(
     suspend fun promotePartyMember(memberUid: String): PartySnapshot =
         parsePartySnapshot(call("/api/party/promote", "POST", JSONObject().put("memberUid", memberUid)))
 
-    // ---- World Share (Live on https://abyss-launcher.cloud.run/api/world-share*) ----
+    // ---- World Share (Live on https://pxevwfkhrlesfsllsoqm.supabase.co/functions/v1/abyss-api/api/world-share*) ----
 
     suspend fun worldShareStatus(): JSONObject = call("/api/world-share")
 
@@ -701,7 +661,7 @@ class AbyssSocialClient(
     suspend fun markNotificationsRead(): JSONObject =
         call("/api/notifications/read", "POST", JSONObject())
 
-    // ---- Realtime (Optional Supabase Phoenix Channels when configured; REST polling on cloud.run) ----
+    // ---- Realtime (Supabase Phoenix Channels WebSocket for chat/invites/P2P signaling) ----
 
     fun connectWs(onEvent: (String) -> Unit, onState: (Boolean) -> Unit) {
         disconnectWs()
