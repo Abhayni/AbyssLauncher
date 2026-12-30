@@ -48,29 +48,31 @@ object AbyssWardrobeSync {
                         gameDirs.add(ver.getGameDir())
                     }
                 }
-                val gameHome = runCatching { PathManager.DIR_GAME_HOME }.getOrNull()
-                if (gameHome != null && gameHome.isDirectory) {
-                    if (File(gameHome, "abyss_wardrobe").isDirectory) {
-                        gameDirs.add(gameHome)
+                val candidateRoots = linkedSetOf<File>()
+                runCatching<File> {
+                    File(com.movtery.zalithlauncher.game.path.getGameHome())
+                }.getOrNull()?.let { candidateRoots.add(it) }
+                runCatching<File> {
+                    PathManager.DIR_GAME
+                }.getOrNull()?.let { candidateRoots.add(it) }
+
+                for (root in candidateRoots) {
+                    if (!root.isDirectory) continue
+                    if (File(root, "abyss_wardrobe").isDirectory) {
+                        gameDirs.add(root)
                     }
-                    gameHome.listFiles()?.forEach { child ->
+                    root.listFiles()?.forEach { child ->
                         if (child.isDirectory && File(child, "abyss_wardrobe").isDirectory) {
                             gameDirs.add(child)
                         }
                     }
-                    val instancesDir = File(gameHome, "instances")
-                    if (instancesDir.isDirectory) {
-                        instancesDir.listFiles()?.forEach { child ->
-                            if (child.isDirectory && File(child, "abyss_wardrobe").isDirectory) {
-                                gameDirs.add(child)
-                            }
-                        }
-                    }
-                    val versionsDir = File(gameHome, "versions")
-                    if (versionsDir.isDirectory) {
-                        versionsDir.listFiles()?.forEach { child ->
-                            if (child.isDirectory && File(child, "abyss_wardrobe").isDirectory) {
-                                gameDirs.add(child)
+                    for (sub in listOf("instances", "versions")) {
+                        val subDir = File(root, sub)
+                        if (subDir.isDirectory) {
+                            subDir.listFiles()?.forEach { child ->
+                                if (child.isDirectory && File(child, "abyss_wardrobe").isDirectory) {
+                                    gameDirs.add(child)
+                                }
                             }
                         }
                     }
