@@ -31,10 +31,10 @@ data class EssentialsInstallResult(
 object AbyssEssentialsModInstaller {
     const val MOD_FILENAME = "abyss-essentials-1.21.4-0.1.0.jar"
     const val ASSET_PATH = "abyss_mods/$MOD_FILENAME"
-    const val MOD_VERSION_LABEL = "v0.7.0 HD (MC 1.21.4 Fabric)"
-    const val MOD_SIZE_BYTES = 23_525_947L
-    const val MOD_SHA256 = "6256ce3f68d7dec6803913fbb594bd06c203fa563b9e6b9d7d852956b54509e0"
-    const val RELEASE_TAG = "v3.9.0-abyss"
+    const val MOD_VERSION_LABEL = "v0.9.1 Supabase (MC 1.21.4 Fabric)"
+    const val MOD_SIZE_BYTES = 23_530_915L
+    const val MOD_SHA256 = "4a831fa5e3050237d43affadd1d14bf5800dcee3277caa5420094b93ac802648"
+    const val RELEASE_TAG = "v4.0.0-abyss"
     const val PUBLIC_DOWNLOAD_URL =
         "https://github.com/Abhayni/AbyssLauncher/releases/download/$RELEASE_TAG/$MOD_FILENAME"
 

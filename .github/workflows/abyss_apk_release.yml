@@ -44,22 +44,23 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.9.0-abyss
-          name: "Abyss Launcher v3.9.0-abyss (Live Skin & Cape Sync + Abyss Essentials v0.7.0)"
+          tag_name: v4.0.0-abyss
+          name: "Abyss Launcher v4.0.0-abyss (Supabase Migration + Abyss Essentials v0.9.1)"
           body: |
-            ## Abyss Launcher v3.9.0-abyss (arm64-v8a)
+            ## Abyss Launcher v4.0.0-abyss (arm64-v8a)
             Created by **Abhay (@Abhayni)** — Powered by ZalithLauncher 2 engine (GPL-3.0). **100% FREE forever!**
 
-            ### New in v3.9.0
-            - **Live Launcher → Minecraft Skin & Cape Auto-Sync:**
-              - Automatically writes `active_skin.png`, `active_cape.png`, and `config.json` **atomically** (`.tmp` rename) to every installed instance immediately whenever you change your **skin**, **cape**, **account**, or **Show Cape** toggle in the launcher.
-              - Clears stale `active_skin.png` / `active_cape.png` cleanly when removed or hidden.
-              - Fixed Quick Studio cape presets to actually update `active_cape.png` immediately.
-            - **Updated Bundled `abyss-essentials-1.21.4-0.1.0.jar` (`v0.7.0 HD`):**
-              - Automatically loads and live hot-reloads your launcher skin & cape (~`1.2s`) on the **Title Screen**, **Pause Screen**, **Cosmetics Studio**, and **in-game** (local player only via `PlayerSkinCapeMixin`).
-              - Renders swaying 3D preview cape behind the standing character on Title/Pause screens.
-              - Size: `23,525,947` bytes (`23.53 MB`), SHA-256: `6256ce3f68d7dec6803913fbb594bd06c203fa563b9e6b9d7d852956b54509e0` (`98/98` tests PASS).
-              - Preserves all **227 FREE 3D Cosmetics** and live **`https://abyss-launcher.cloud.run` (`v0.4.1`)** Portal integration.
+            ### New in v4.0.0
+            - **Shifted to Supabase (`ap-south-1` Mumbai):**
+              - Default backend migrated from Google Cloud Run / Firestore to **`https://pxevwfkhrlesfsllsoqm.supabase.co/functions/v1/abyss-api`** (`v0.5.0`) — auto-migrates any saved legacy `cloud.run` preference automatically.
+              - **New Abyss Accounts Portal:** https://abhayni.github.io/abyss-accounts/ — create your free account, sign in (Email / Username / Abyss ID), manage friends, and export `session.json`.
+              - Unified **`/api/launcher/login`** accepts **Email, Username, or Abyss ID (`ABY-XXXX-XXXX`) + Password**.
+              - Supabase Realtime Phoenix Channels WebSocket enabled for chat, invites, and P2P signaling.
+            - **Updated Bundled `abyss-essentials-1.21.4-0.1.0.jar` (`v0.9.1`):**
+              - Shifted default backend to Supabase `abyss-api` v0.5.0 + Supabase Realtime P2P signaling.
+              - Includes all `v0.8.x` & `v0.9.1` fixes (live skin & cape auto-sync, invite/DM fixes, clean 3D previews).
+              - Size: `23,530,915` bytes (`23.53 MB`), SHA-256: `4a831fa5e3050237d43affadd1d14bf5800dcee3277caa5420094b93ac802648`.
+            - Preserves all **227 FREE 3D Cosmetics** and live **Skin & Cape auto-sync**.
           files: |
             ZalithLauncher/build/outputs/apk/debug/*.apk
             ZalithLauncher/src/main/assets/abyss_mods/abyss-essentials-1.21.4-0.1.0.jar
