@@ -214,7 +214,9 @@ fun AbyssQuickStudioDialog(
                             StudioChip(
                                 label = cape.label,
                                 selected = activeCape == cape,
-                                onClick = { LauncherSettings.abyssCapePreset.save(cape) }
+                                onClick = {
+                                    com.movtery.zalithlauncher.game.abyss.AbyssCapeManager.applyPreset(context, cape)
+                                }
                             )
                         }
                     }
@@ -228,7 +230,10 @@ fun AbyssQuickStudioDialog(
                         StudioTogglePill(
                             label = "Show Cape",
                             checked = showCape,
-                            onCheckedChange = { LauncherSettings.abyssShowCapeOnHome.save(it) },
+                            onCheckedChange = {
+                                LauncherSettings.abyssShowCapeOnHome.save(it)
+                                com.movtery.zalithlauncher.game.abyss.AbyssWardrobeSync.syncAllInstancesAsync(context)
+                            },
                             modifier = Modifier.weight(1f)
                         )
                         StudioTogglePill(

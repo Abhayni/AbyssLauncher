@@ -44,22 +44,22 @@ jobs:
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v3.8.0-abyss
-          name: "Abyss Launcher v3.8.0-abyss (Portal cloud.run + Live Party API + Fixed 3D Preview Mod)"
+          tag_name: v3.9.0-abyss
+          name: "Abyss Launcher v3.9.0-abyss (Live Skin & Cape Sync + Abyss Essentials v0.7.0)"
           body: |
-            ## Abyss Launcher v3.8.0-abyss (arm64-v8a)
+            ## Abyss Launcher v3.9.0-abyss (arm64-v8a)
             Created by **Abhay (@Abhayni)** — Powered by ZalithLauncher 2 engine (GPL-3.0). **100% FREE forever!**
 
-            ### New in v3.8.0
-            - **Switched Default Backend Back to `https://abyss-launcher.cloud.run` (Live `abyss-portal` `v0.4.1`):**
-              - Login (`POST /api/launcher/login`), Friends, Chat, Notifications, Presence, **Party API** (`/api/party*`) and **World Share / P2P** (`/api/world-share*`) all point directly to **`https://abyss-launcher.cloud.run`**.
-              - Auto-migrates any previously saved Supabase Edge Function default URL back to `https://abyss-launcher.cloud.run`.
-              - Includes a **Party** tab inside Abyss Social (Create Party, Invite Friends, Accept/Decline Invites, Leave/Disband, Kick/Promote).
-            - **Updated Bundled `abyss-essentials-1.21.4-0.1.0.jar` (`v0.5.1 HD`):**
-              - Fixed the **double-arm / double-floating-legs bug** in the 3D Cosmetics/Emotes preview and in-game emotes (MC 1.21.4 outer skin layers are child `ModelPart`s; removed redundant `copyTransform` and duplicate child `.render()` calls).
-              - Restored `https://abyss-launcher.cloud.run` as default for Login, Friends, Party & World Share.
-              - Size: `23,508,601` bytes (`23.51 MB`), SHA-256: `ea769b7d120299f144818c6ac2403c564da1247e5b41a726c08c5f002c0a8b75`.
-              - Preserves all **227 FREE 3D Cosmetics** (`1024×1024` HD wings, 3-layer animated rune halos, full main Drive pack + 3 armor sets).
+            ### New in v3.9.0
+            - **Live Launcher → Minecraft Skin & Cape Auto-Sync:**
+              - Automatically writes `active_skin.png`, `active_cape.png`, and `config.json` **atomically** (`.tmp` rename) to every installed instance immediately whenever you change your **skin**, **cape**, **account**, or **Show Cape** toggle in the launcher.
+              - Clears stale `active_skin.png` / `active_cape.png` cleanly when removed or hidden.
+              - Fixed Quick Studio cape presets to actually update `active_cape.png` immediately.
+            - **Updated Bundled `abyss-essentials-1.21.4-0.1.0.jar` (`v0.7.0 HD`):**
+              - Automatically loads and live hot-reloads your launcher skin & cape (~`1.2s`) on the **Title Screen**, **Pause Screen**, **Cosmetics Studio**, and **in-game** (local player only via `PlayerSkinCapeMixin`).
+              - Renders swaying 3D preview cape behind the standing character on Title/Pause screens.
+              - Size: `23,525,947` bytes (`23.53 MB`), SHA-256: `6256ce3f68d7dec6803913fbb594bd06c203fa563b9e6b9d7d852956b54509e0` (`98/98` tests PASS).
+              - Preserves all **227 FREE 3D Cosmetics** and live **`https://abyss-launcher.cloud.run` (`v0.4.1`)** Portal integration.
           files: |
             ZalithLauncher/build/outputs/apk/debug/*.apk
             ZalithLauncher/src/main/assets/abyss_mods/abyss-essentials-1.21.4-0.1.0.jar

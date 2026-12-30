@@ -570,6 +570,9 @@ fun LauncherSettingsScreen(
                         modifier = Modifier.fillMaxWidth(),
                         position = CardPosition.Middle,
                         unit = LauncherSettings.abyssShowCapeOnHome,
+                        onCheckedChange = {
+                            com.movtery.zalithlauncher.game.abyss.AbyssWardrobeSync.syncAllInstancesAsync(context)
+                        },
                         title = "Show Cape on Home",
                         summary = "Display your equipped Abyss Cape on the 3D character on the Home screen (drag to spin 360°)."
                     )

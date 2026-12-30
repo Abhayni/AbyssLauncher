@@ -97,6 +97,9 @@ object AccountsManager {
      */
     fun refreshWardrobe() {
         _refreshWardrobe.update { !it }
+        runCatching {
+            com.movtery.zalithlauncher.game.abyss.AbyssWardrobeSync.syncAllInstancesAsync()
+        }
     }
 
     private suspend fun suspendReloadAccounts() {
@@ -291,7 +294,11 @@ object AccountsManager {
      * 刷新当前账号，同时刷新非中国大陆地区的正版状态
      */
     private fun refreshCurrentAccountState() {
-        _currentAccountFlow.update { getCurrentAccount() }
+        val current = getCurrentAccount()
+        _currentAccountFlow.update { current }
+        runCatching {
+            com.movtery.zalithlauncher.game.abyss.AbyssWardrobeSync.syncAllInstancesAsync(account = current)
+        }
     }
 
     /**

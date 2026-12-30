@@ -52,12 +52,16 @@ object AbyssCapeManager {
         if (active.isFile) {
             return runCatching { active.readBytes() }.getOrNull()
         }
-        return if (applyPreset(context, preset) && active.isFile) {
+        return if (applyPreset(context, preset, syncInstances = false) && active.isFile) {
             runCatching { active.readBytes() }.getOrNull()
         } else null
     }
 
-    fun applyPreset(context: Context, preset: AbyssCapePreset): Boolean {
+    fun applyPreset(
+        context: Context,
+        preset: AbyssCapePreset,
+        syncInstances: Boolean = true
+    ): Boolean {
         return try {
             val active = activeCapeFile(context)
             when (preset) {
@@ -77,6 +81,9 @@ object AbyssCapeManager {
                 }
             }
             LauncherSettings.abyssCapePreset.save(preset)
+            if (syncInstances) {
+                AbyssWardrobeSync.syncAllInstancesAsync(context)
+            }
             true
         } catch (_: Exception) {
             false
@@ -90,6 +97,7 @@ object AbyssCapeManager {
         customCapeFile(context).writeBytes(bytes)
         activeCapeFile(context).writeBytes(bytes)
         LauncherSettings.abyssCapePreset.save(AbyssCapePreset.CUSTOM)
+        AbyssWardrobeSync.syncAllInstancesAsync(context)
     }
 
     /**
